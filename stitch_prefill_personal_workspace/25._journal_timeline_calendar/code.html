@@ -1,0 +1,189 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Journal Timeline &amp; Calendar — prefill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#000000',
+        'on-surface': '#F5F5F5',
+        'surface-container-lowest': '#000000',
+        'surface-container-low': '#0A0A0A',
+        'surface-container': '#111111',
+        'surface-container-high': '#181818',
+        'surface-container-highest': '#222222',
+        'on-surface-variant': '#A3A3A3',
+        'outline': '#525252',
+        'outline-variant': '#262626',
+        'primary': '#FFFFFF',
+        'on-primary': '#000000',
+        'accent': '#F59E0B',
+        'on-accent': '#000000',
+        'accent-container': '#2A1700',
+        'on-accent-container': '#FBBF24',
+        'success': '#22C55E',
+        'on-success': '#000000',
+        'success-container': '#052E16',
+        'on-success-container': '#4ADE80',
+        'error': '#EF4444',
+        'on-error': '#000000',
+        'error-container': '#450A0A',
+        'on-error-container': '#F87171',
+        'dot-blue': '#3B82F6',
+        'dot-purple': '#A855F7',
+        'dot-cyan': '#06B6D4',
+        'dot-pink': '#EC4899',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'md': '2px',
+        'lg': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"JetBrains Mono"', 'sans-serif'],
+        'title': ['"JetBrains Mono"', 'sans-serif'],
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'micro': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-writing': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'micro': ['10px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+        'surface-enter': '120ms',
+        'surface-exit': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex-1 flex min-h-0">
+      <!-- Left Ribbon -->
+      <aside class="w-12 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col items-center justify-between py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-7 h-7 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm mb-2">p_</div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">home</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">check_box</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">description</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm bg-surface-container-high border border-outline text-accent"><span class="material-symbols-outlined text-[18px]">book_2</span></a>
+        </div>
+        <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">settings</span></a>
+      </aside>
+
+      <!-- Left Sidebar -->
+      <aside class="w-[260px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">JOURNAL</span>
+        </div>
+        <div class="flex flex-col gap-1 font-body text-body-sm">
+          <a href="#" class="px-2 py-1.5 rounded-sm bg-surface-container-high border border-outline-variant text-on-surface">Timeline &amp; Calendar</a>
+          <a href="#" class="px-2 py-1.5 rounded-sm text-on-surface-variant">Personal (142)</a>
+          <a href="#" class="px-2 py-1.5 rounded-sm text-on-surface-variant">Gratitude (89)</a>
+        </div>
+      </aside>
+
+      <!-- Center Workspace -->
+      <div class="flex-1 min-w-0 flex flex-col bg-surface">
+        <header class="h-9 shrink-0 bg-surface-container-low border-b border-outline-variant px-3 flex items-center justify-between">
+          <div class="font-label text-label-sm text-on-surface-variant">Journal / <span class="text-on-surface">December 2026</span></div>
+          <div class="flex items-center gap-1.5 font-label text-micro">
+            <button class="px-2 py-0.5 bg-primary text-on-primary rounded-sm">All journals</button>
+            <button class="px-2 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface-variant">Mood 4–5</button>
+            <button class="px-2 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface-variant">#deep-work</button>
+          </div>
+        </header>
+
+        <main class="flex-1 p-5 overflow-y-auto flex flex-col gap-5">
+          <!-- Month Calendar with Mood Squares & Photo Thumbnails -->
+          <section class="bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between">
+              <h1 class="font-headline text-headline-md text-on-surface">December 2026</h1>
+              <span class="font-label text-label-sm text-on-surface-variant">Mood trend: ▃▅▅▆▆▅</span>
+            </div>
+            <div class="grid grid-cols-7 gap-1.5 font-label text-label-sm tabular-nums">
+              <div class="h-16 p-1.5 bg-surface border border-outline-variant rounded-sm flex flex-col justify-between"><span class="text-on-surface-variant">1</span><span class="w-2.5 h-2.5 bg-on-surface-variant"></span></div>
+              <div class="h-16 p-1.5 bg-surface border border-outline-variant rounded-sm flex flex-col justify-between"><span class="text-on-surface-variant">2</span><span class="w-2.5 h-2.5 bg-on-surface"></span></div>
+              <div class="h-16 p-1.5 bg-surface border border-outline-variant rounded-sm flex flex-col justify-between"><span class="text-on-surface-variant">3</span><span class="w-2.5 h-2.5 bg-success"></span></div>
+              <div class="h-16 p-1.5 bg-surface border border-outline-variant rounded-sm flex flex-col justify-between"><span class="text-on-surface-variant">4</span><span class="w-2.5 h-2.5 bg-on-surface"></span></div>
+              <div class="h-16 p-1.5 bg-surface border border-outline-variant rounded-sm flex flex-col justify-between"><span class="text-on-surface-variant">5</span><span class="w-2.5 h-2.5 bg-success"></span></div>
+              <div class="h-16 p-1.5 bg-surface border border-accent rounded-sm flex flex-col justify-between relative overflow-hidden">
+                <span class="text-accent z-10">6</span>
+                <div class="flex items-center justify-between z-10"><span class="w-2.5 h-2.5 bg-accent"></span><img src="https://lh3.googleusercontent.com/aida/ALJJyrDFgMIMBQMju4ZctzSdhS4hHJR0gOdeJVCA2KoTgit4nfacgnmAjqlOdStlbaDHLHTkD1wYNYiVYsG-O3GAJ5TCDQddGrrCnxwWAGHzaKuYjHaKAWwmM5z-XmHXZdLBGqScET_--NiInVdqua8HzKOl6rCGvEJ7HjMUQhnkWzZaV9mJ3gOoIgzy68HFLSwkYBVEs9K8qzwzRnjdBg7LxEwG1J5B-Msgg6V87hS7N4Xn2UI64XdIzWIcyW5UbbhF9Q" alt class="w-5 h-5 object-cover border border-outline"></div>
+              </div>
+              <div class="h-16 p-1.5 bg-surface-container-low border border-outline-variant rounded-sm text-on-surface-variant">7</div>
+            </div>
+          </section>
+
+          <!-- Entries List -->
+          <section class="flex flex-col gap-2">
+            <h2 class="font-headline text-headline-sm text-on-surface border-b border-outline-variant pb-1">Entries</h2>
+            <div class="p-3 bg-surface-container border border-outline-variant rounded-sm flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-accent">Sun 6 Dec · Personal · Mood 4/5 · Energy 4/5</span>
+                <p class="font-body text-body-sm text-on-surface">Woke up before the rain cleared and spent ninety uninterrupted minutes on the [[KV Cache]] allocator…</p>
+              </div>
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDFgMIMBQMju4ZctzSdhS4hHJR0gOdeJVCA2KoTgit4nfacgnmAjqlOdStlbaDHLHTkD1wYNYiVYsG-O3GAJ5TCDQddGrrCnxwWAGHzaKuYjHaKAWwmM5z-XmHXZdLBGqScET_--NiInVdqua8HzKOl6rCGvEJ7HjMUQhnkWzZaV9mJ3gOoIgzy68HFLSwkYBVEs9K8qzwzRnjdBg7LxEwG1J5B-Msgg6V87hS7N4Xn2UI64XdIzWIcyW5UbbhF9Q" alt class="w-12 h-12 object-cover border border-outline-variant rounded-sm shrink-0">
+            </div>
+            <div class="p-3 bg-surface-container border border-outline-variant rounded-sm flex items-center justify-between gap-4">
+              <div class="flex flex-col gap-0.5">
+                <span class="font-label text-label-sm text-on-surface-variant">Sat 5 Dec · Personal · Mood 4/5 · Energy 3/5</span>
+                <p class="font-body text-body-sm text-on-surface">Zero-copy block allocator passed all 18 stress tests after fixing a subtle off-by-one…</p>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <footer class="h-6 shrink-0 bg-surface-container-low border-t border-outline-variant px-3 flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <span class="inline-flex items-center gap-1.5 text-on-surface"><span class="w-1.5 h-1.5 bg-success"></span>Saved · Encrypted</span>
+      <span>6 entries in December 2026</span>
+    </footer>
+  </div>
+
+
+</body></html>

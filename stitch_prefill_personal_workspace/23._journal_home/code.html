@@ -1,0 +1,227 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Journal Home — prefill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#000000',
+        'on-surface': '#F5F5F5',
+        'surface-container-lowest': '#000000',
+        'surface-container-low': '#0A0A0A',
+        'surface-container': '#111111',
+        'surface-container-high': '#181818',
+        'surface-container-highest': '#222222',
+        'on-surface-variant': '#A3A3A3',
+        'outline': '#525252',
+        'outline-variant': '#262626',
+        'primary': '#FFFFFF',
+        'on-primary': '#000000',
+        'accent': '#F59E0B',
+        'on-accent': '#000000',
+        'accent-container': '#2A1700',
+        'on-accent-container': '#FBBF24',
+        'success': '#22C55E',
+        'on-success': '#000000',
+        'success-container': '#052E16',
+        'on-success-container': '#4ADE80',
+        'error': '#EF4444',
+        'on-error': '#000000',
+        'error-container': '#450A0A',
+        'on-error-container': '#F87171',
+        'dot-blue': '#3B82F6',
+        'dot-purple': '#A855F7',
+        'dot-cyan': '#06B6D4',
+        'dot-pink': '#EC4899',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'md': '2px',
+        'lg': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"JetBrains Mono"', 'sans-serif'],
+        'title': ['"JetBrains Mono"', 'sans-serif'],
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'micro': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-writing': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'micro': ['10px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+        'surface-enter': '120ms',
+        'surface-exit': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex-1 flex min-h-0">
+      <!-- Left Ribbon -->
+      <aside class="w-12 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col items-center justify-between py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-7 h-7 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm mb-2">p_</div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">home</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">check_box</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">description</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm bg-surface-container-high border border-outline text-accent"><span class="material-symbols-outlined text-[18px]">book_2</span></a>
+        </div>
+        <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant"><span class="material-symbols-outlined text-[18px]">settings</span></a>
+      </aside>
+
+      <!-- Left Sidebar (Journal) -->
+      <aside class="w-[260px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">JOURNAL</span>
+          <span class="material-symbols-outlined text-[15px] text-success" title="End-to-end encrypted">lock</span>
+        </div>
+        <div class="flex flex-col gap-1 font-body text-body-sm">
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm bg-surface-container-high border border-outline-variant text-on-surface"><span>Personal</span><span class="tabular-nums">142</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span>Gratitude</span><span class="tabular-nums">89</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span>Learning Log</span><span class="tabular-nums">54</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span>Dreams</span><span class="tabular-nums">31</span></a>
+        </div>
+        <!-- Mini Month Calendar -->
+        <div class="border-t border-outline-variant pt-3 flex flex-col gap-2">
+          <span class="font-label text-label-sm text-on-surface-variant">December 2026</span>
+          <div class="grid grid-cols-7 gap-1 text-center font-label text-micro tabular-nums">
+            <span class="text-on-surface-variant">S</span><span class="text-on-surface-variant">M</span><span class="text-on-surface-variant">T</span><span class="text-on-surface-variant">W</span><span class="text-on-surface-variant">T</span><span class="text-on-surface-variant">F</span><span class="text-on-surface-variant">S</span>
+            <span></span><span></span><span class="text-on-surface">1</span><span class="text-on-surface">2</span><span class="text-on-surface">3</span><span class="text-on-surface">4</span><span class="text-on-surface">5</span>
+            <span class="bg-accent-container border border-accent text-accent">6</span><span class="text-on-surface-variant">7</span><span class="text-on-surface-variant">8</span><span class="text-on-surface-variant">9</span><span class="text-on-surface-variant">10</span><span class="text-on-surface-variant">11</span><span class="text-on-surface-variant">12</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Center Workspace -->
+      <div class="flex-1 min-w-0 flex flex-col bg-surface">
+        <header class="h-9 shrink-0 bg-surface-container-low border-b border-outline-variant px-3 flex items-center justify-between">
+          <div class="font-label text-label-sm text-on-surface-variant">prefill / <span class="text-on-surface">Journal Home</span></div>
+          <button class="px-2.5 py-1 bg-primary text-on-primary rounded-sm font-label text-label-sm">+ New entry</button>
+        </header>
+
+        <main class="flex-1 p-5 overflow-y-auto flex flex-col gap-5">
+          <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+            <div>
+              <h1 class="font-headline text-headline-lg text-on-surface">Private Journals</h1>
+              <p class="font-body text-body-sm text-on-surface-variant">End-to-end encrypted notebooks. Entries never leak into public views.</p>
+            </div>
+            <span class="font-label text-label-sm text-success flex items-center gap-1"><span class="material-symbols-outlined text-[14px]">lock</span>Encrypted</span>
+          </div>
+
+          <!-- 4 Pixel Notebook Covers -->
+          <div class="grid grid-cols-4 gap-4">
+            <a href="#" class="bg-surface-container border border-outline-variant hover:border-accent rounded-sm p-4 flex flex-col justify-between h-44 border-l-4 border-l-accent">
+              <div class="flex justify-between items-start">
+                <span class="font-headline text-headline-md text-on-surface">Personal</span>
+                <span class="font-label text-micro text-on-surface-variant tabular-nums">142</span>
+              </div>
+              <div class="font-label text-label-sm text-on-surface-variant">Last: Sat 5 Dec</div>
+            </a>
+            <a href="#" class="bg-surface-container border border-outline-variant hover:border-outline rounded-sm p-4 flex flex-col justify-between h-44 border-l-4 border-l-success">
+              <div class="flex justify-between items-start">
+                <span class="font-headline text-headline-md text-on-surface">Gratitude</span>
+                <span class="font-label text-micro text-on-surface-variant tabular-nums">89</span>
+              </div>
+              <div class="font-label text-label-sm text-on-surface-variant">Last: Sat 5 Dec</div>
+            </a>
+            <a href="#" class="bg-surface-container border border-outline-variant hover:border-outline rounded-sm p-4 flex flex-col justify-between h-44 border-l-4 border-l-dot-cyan">
+              <div class="flex justify-between items-start">
+                <span class="font-headline text-headline-md text-on-surface">Learning Log</span>
+                <span class="font-label text-micro text-on-surface-variant tabular-nums">54</span>
+              </div>
+              <div class="font-label text-label-sm text-on-surface-variant">Last: Thu 3 Dec</div>
+            </a>
+            <a href="#" class="bg-surface-container border border-outline-variant hover:border-outline rounded-sm p-4 flex flex-col justify-between h-44 border-l-4 border-l-dot-purple">
+              <div class="flex justify-between items-start">
+                <span class="font-headline text-headline-md text-on-surface">Dreams</span>
+                <span class="font-label text-micro text-on-surface-variant tabular-nums">31</span>
+              </div>
+              <div class="font-label text-label-sm text-on-surface-variant">Last: Mon 30 Nov</div>
+            </a>
+          </div>
+
+          <!-- On This Day Card -->
+          <section class="bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+              <h2 class="font-headline text-headline-sm text-accent">On this day · 6 Dec</h2>
+              <span class="font-label text-label-sm text-on-surface-variant">2 memories</span>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="p-3 bg-surface border border-outline-variant rounded-sm flex flex-col gap-1">
+                <span class="font-label text-label-sm text-on-surface-variant">6 Dec 2025 (1 year ago) · Personal</span>
+                <p class="font-body text-body-sm text-on-surface">First winter morning running before sunrise. Quiet streets and frost on the canal.</p>
+              </div>
+              <div class="p-3 bg-surface border border-outline-variant rounded-sm flex flex-col gap-1">
+                <span class="font-label text-label-sm text-on-surface-variant">6 Nov 2026 (1 month ago) · Learning Log</span>
+                <p class="font-body text-body-sm text-on-surface">Finally understood why CUDA shared memory bank conflicts happen at stride 32.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- Writing Streak Heatmap -->
+          <section class="bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between">
+              <span class="font-headline text-headline-sm text-on-surface">Writing Streak Heatmap</span>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums">18d active streak</span>
+            </div>
+            <div class="grid grid-cols-[repeat(52,minmax(0,1fr))] gap-1">
+              <span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-surface border border-outline-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-accent"></span>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <footer class="h-6 shrink-0 bg-surface-container-low border-t border-outline-variant px-3 flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <span class="inline-flex items-center gap-1.5 text-on-surface"><span class="w-1.5 h-1.5 bg-success"></span>Saved · Encrypted</span>
+      <span>316 total entries across 4 journals</span>
+    </footer>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,547 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home / Today — prefill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#000000',
+        'on-surface': '#F5F5F5',
+        'surface-container-lowest': '#000000',
+        'surface-container-low': '#0A0A0A',
+        'surface-container': '#111111',
+        'surface-container-high': '#181818',
+        'surface-container-highest': '#222222',
+        'on-surface-variant': '#A3A3A3',
+        'outline': '#525252',
+        'outline-variant': '#262626',
+        'primary': '#FFFFFF',
+        'on-primary': '#000000',
+        'accent': '#F59E0B',
+        'on-accent': '#000000',
+        'accent-container': '#2A1700',
+        'on-accent-container': '#FBBF24',
+        'success': '#22C55E',
+        'on-success': '#000000',
+        'success-container': '#052E16',
+        'on-success-container': '#4ADE80',
+        'error': '#EF4444',
+        'on-error': '#000000',
+        'error-container': '#450A0A',
+        'on-error-container': '#F87171',
+        'dot-blue': '#3B82F6',
+        'dot-purple': '#A855F7',
+        'dot-cyan': '#06B6D4',
+        'dot-pink': '#EC4899',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'md': '2px',
+        'lg': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"JetBrains Mono"', 'sans-serif'],
+        'title': ['"JetBrains Mono"', 'sans-serif'],
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'micro': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-writing': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'micro': ['10px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+        'surface-enter': '120ms',
+        'surface-exit': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Main Workspace Row -->
+    <div class="flex-1 flex min-h-0">
+      <!-- Left Ribbon (48px) -->
+      <aside class="w-12 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col items-center justify-between py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-7 h-7 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm mb-2" title="prefill">p_</div>
+          <a href="#" title="Home" class="w-8 h-8 flex items-center justify-center rounded-sm bg-surface-container-high border border-outline text-accent">
+            <span class="material-symbols-outlined text-[18px]">home</span>
+          </a>
+          <a href="#" title="Track" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">check_box</span>
+          </a>
+          <a href="#" title="Notes" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">description</span>
+          </a>
+          <a href="#" title="Journal" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">book_2</span>
+          </a>
+          <div class="w-5 h-px bg-outline-variant my-1"></div>
+          <a href="#" title="Search" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">search</span>
+          </a>
+          <a href="#" title="Graph" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">hub</span>
+          </a>
+        </div>
+        <div class="flex flex-col items-center gap-1.5">
+          <a href="#" title="Settings" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="material-symbols-outlined text-[18px]">settings</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Left Sidebar (260px) - Track Navigation -->
+      <aside class="w-[260px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface tracking-tight">TRACK</span>
+          <span class="font-label text-label-sm text-on-surface-variant">v1.4</span>
+        </div>
+
+        <nav class="flex flex-col gap-0.5">
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm bg-surface-container-high border border-outline-variant text-on-surface">
+            <span class="flex items-center gap-2 font-label text-label-lg"><span class="w-1.5 h-1.5 bg-accent"></span>Today</span>
+            <span class="font-label text-label-sm text-accent tabular-nums">3</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">inbox</span>Inbox</span>
+            <span class="font-label text-label-sm text-on-surface tabular-nums">7</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">history</span>Record</span>
+          </a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container">
+            <span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">rate_review</span>Review</span>
+            <span class="font-label text-label-sm text-on-surface-variant">W49</span>
+          </a>
+        </nav>
+
+        <div class="flex flex-col gap-2">
+          <span class="px-2 font-label text-label-sm text-on-surface-variant uppercase">Areas</span>
+          <div class="flex flex-col gap-0.5">
+            <div class="px-2 py-1 font-label text-label-sm text-on-surface-variant">Build</div>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-dot-blue"></span>Projects</span>
+              <span class="tabular-nums">4</span>
+            </a>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-dot-purple"></span>Content</span>
+              <span class="tabular-nums">6</span>
+            </a>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <div class="px-2 py-1 font-label text-label-sm text-on-surface-variant">Grow</div>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-dot-cyan"></span>Learning</span>
+              <span class="tabular-nums">12</span>
+            </a>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-accent"></span>Reading</span>
+              <span class="tabular-nums">2</span>
+            </a>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-success"></span>Chess</span>
+              <span class="tabular-nums">3</span>
+            </a>
+          </div>
+          <div class="flex flex-col gap-0.5">
+            <div class="px-2 py-1 font-label text-label-sm text-on-surface-variant">Mind</div>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-dot-pink"></span>Explore</span>
+              <span class="tabular-nums">5</span>
+            </a>
+            <a href="#" class="flex items-center justify-between pl-4 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-body text-body-sm">
+              <span class="flex items-center gap-2"><span class="w-1.5 h-1.5 bg-dot-purple"></span>Ideas</span>
+              <span class="tabular-nums">18</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-0.5 border-t border-outline-variant pt-3">
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[15px]">grid_on</span>Habits
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[15px]">menu_book</span>Library
+          </a>
+          <a href="#" class="flex items-center gap-2 px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container font-label text-label-lg">
+            <span class="material-symbols-outlined text-[15px]">filter_alt</span>Filters
+          </a>
+        </div>
+      </aside>
+
+      <!-- Center Workspace -->
+      <div class="flex-1 min-w-0 flex flex-col bg-surface">
+        <!-- Top Bar -->
+        <header class="h-9 shrink-0 bg-surface-container-low border-b border-outline-variant px-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 font-label text-label-sm text-on-surface-variant">
+            <span>prefill</span>
+            <span>/</span>
+            <span class="text-on-surface">Home · Today</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 bg-surface border border-outline-variant rounded-sm font-body text-body-sm text-on-surface-variant hover:border-outline hover:text-on-surface">
+              <span class="material-symbols-outlined text-[14px]">search</span>
+              <span>Search…</span>
+              <kbd class="px-1 bg-surface-container border border-outline-variant rounded-sm text-micro text-on-surface">⌘K</kbd>
+            </button>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface-container text-on-surface border border-outline-variant rounded-sm font-label text-label-sm hover:border-outline">
+              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">add</span>
+              <span data-design-text-token="label-sm">Quick add</span>
+              <kbd class="px-1 bg-surface border border-outline-variant rounded-sm text-micro text-on-surface-variant">q</kbd>
+            </button>
+            <button type="button" aria-label="Toggle right sidebar" class="w-7 h-7 flex items-center justify-center bg-surface border border-outline-variant rounded-sm text-on-surface-variant hover:text-on-surface">
+              <span class="material-symbols-outlined text-[15px]">dock_to_left</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Multi-Space Tab Bar -->
+        <div role="tablist" aria-label="Open tabs" class="h-8 shrink-0 bg-surface-container-low border-b border-outline-variant flex items-center overflow-x-auto">
+          <button role="tab" aria-selected="true" class="inline-flex items-center gap-1.5 h-full px-3 bg-surface text-on-surface border-r border-outline-variant border-t-2 border-t-accent font-label text-label-sm">
+            <span class="w-1.5 h-1.5 bg-accent"></span>
+            <span>Today · Sun 6 Dec</span>
+          </button>
+          <button role="tab" aria-selected="false" class="inline-flex items-center gap-1.5 h-full px-3 bg-surface-container-low text-on-surface-variant border-r border-outline-variant hover:text-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-[14px]">description</span>
+            <span>KV Cache.md</span>
+          </button>
+          <button role="tab" aria-selected="false" class="inline-flex items-center gap-1.5 h-full px-3 bg-surface-container-low text-on-surface-variant border-r border-outline-variant hover:text-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-[14px]">draw</span>
+            <span>Inference Architecture.board</span>
+          </button>
+          <button role="tab" aria-selected="false" class="inline-flex items-center gap-1.5 h-full px-3 bg-surface-container-low text-on-surface-variant border-r border-outline-variant hover:text-on-surface font-label text-label-sm">
+            <span class="material-symbols-outlined text-[14px]">book_2</span>
+            <span>Personal · 6 Dec</span>
+          </button>
+        </div>
+
+        <!-- Main Dashboard Content -->
+        <main class="flex-1 p-5 overflow-y-auto flex flex-col gap-5">
+          <!-- Date & Quick Links Header -->
+          <div class="flex items-end justify-between border-b border-outline-variant pb-3">
+            <div class="flex flex-col gap-1">
+              <div class="flex items-center gap-2">
+                <h1 class="font-headline text-headline-lg text-on-surface">Sun 6 Dec</h1>
+                <span class="px-1.5 py-0.5 bg-accent-container text-on-accent-container border border-accent rounded-sm font-label text-label-sm">Week 49</span>
+              </div>
+              <p class="font-body text-body-sm text-on-surface-variant">
+                Daily note: <a href="#" class="text-accent hover:underline">[[2026-12-06]]</a> · Inbox: <a href="#" class="text-on-surface underline tabular-nums">7 items to triage</a>
+              </p>
+            </div>
+            <div class="flex items-center gap-2 font-label text-label-sm text-on-surface-variant">
+              <span>Day 340 / 365</span>
+              <span class="text-on-surface">[█████████░] 93%</span>
+            </div>
+          </div>
+
+          <!-- Grid: Top 3 Tasks + Reading Now + Daily Note & Inbox -->
+          <div class="grid grid-cols-12 gap-4 items-stretch">
+            <!-- Top 3 Tasks -->
+            <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="col-span-7 bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-3">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-2">
+                <h2 data-design-text-token="headline-sm" class="font-headline text-headline-sm text-on-surface">Top 3 tasks</h2>
+                <span data-design-text-token="label-sm" class="font-label text-label-sm text-accent">Focus</span>
+              </header>
+              <div class="flex flex-col gap-2.5">
+                <label class="flex items-start justify-between gap-3 p-2 bg-surface border border-outline-variant rounded-sm cursor-pointer hover:border-outline">
+                  <span class="flex items-start gap-2.5">
+                    <input type="checkbox" class="mt-0.5 w-4 h-4 bg-surface border-outline rounded-sm text-success focus:ring-0">
+                    <span class="flex flex-col gap-0.5">
+                      <span class="font-body text-body-md text-on-surface">Implement PagedAttention block table in Rust</span>
+                      <span class="font-label text-label-sm text-on-surface-variant flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 bg-dot-cyan"></span>Learning / CUDA &amp; Inference</span>
+                        <span class="text-accent">[[KV Cache]]</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="px-1.5 py-0.5 bg-surface-container border border-outline-variant rounded-sm font-label text-label-sm text-accent">p1</span>
+                </label>
+
+                <label class="flex items-start justify-between gap-3 p-2 bg-surface border border-outline-variant rounded-sm cursor-pointer hover:border-outline">
+                  <span class="flex items-start gap-2.5">
+                    <input type="checkbox" class="mt-0.5 w-4 h-4 bg-surface border-outline rounded-sm text-success focus:ring-0">
+                    <span class="flex flex-col gap-0.5">
+                      <span class="font-body text-body-md text-on-surface">Draft section 2 of continuous batching post</span>
+                      <span class="font-label text-label-sm text-on-surface-variant flex items-center gap-2">
+                        <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 bg-dot-purple"></span>Content</span>
+                        <span>@deep</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="px-1.5 py-0.5 bg-surface-container border border-outline-variant rounded-sm font-label text-label-sm text-on-surface-variant">p2</span>
+                </label>
+
+                <label class="flex items-start justify-between gap-3 p-2 bg-surface border border-outline-variant rounded-sm cursor-pointer hover:border-outline">
+                  <span class="flex items-start gap-2.5">
+                    <input type="checkbox" checked class="mt-0.5 w-4 h-4 bg-success border-success rounded-sm text-success focus:ring-0">
+                    <span class="flex flex-col gap-0.5">
+                      <span class="font-body text-body-md text-on-surface line-through">Solve 3 graph problems (Dijkstra + Topo sort)</span>
+                      <span class="font-label text-label-sm text-success flex items-center gap-2">
+                        <span>✓ Done 09:42</span>
+                        <span class="text-on-surface-variant">Learning / DSA</span>
+                      </span>
+                    </span>
+                  </span>
+                  <span class="px-1.5 py-0.5 bg-success-container border border-success rounded-sm font-label text-label-sm text-on-success-container">done</span>
+                </label>
+              </div>
+            </article>
+
+            <!-- Today's Journal Card -->
+            <article class="col-span-5 bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col justify-between gap-3">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-2">
+                <h2 class="font-headline text-headline-sm text-on-surface">Today&#39;s journal</h2>
+                <span class="inline-flex items-center gap-1 font-label text-label-sm text-on-surface-variant">
+                  <span class="material-symbols-outlined text-[13px]">lock</span>Personal
+                </span>
+              </header>
+              <div class="flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-on-surface-variant">Mood</span>
+                  <div class="flex items-center gap-1 font-label text-label-sm">
+                    <button class="w-6 h-6 border border-outline-variant rounded-sm bg-surface text-on-surface-variant hover:border-outline">1</button>
+                    <button class="w-6 h-6 border border-outline-variant rounded-sm bg-surface text-on-surface-variant hover:border-outline">2</button>
+                    <button class="w-6 h-6 border border-outline-variant rounded-sm bg-surface text-on-surface-variant hover:border-outline">3</button>
+                    <button class="w-6 h-6 border border-accent rounded-sm bg-accent-container text-on-accent-container">4</button>
+                    <button class="w-6 h-6 border border-outline-variant rounded-sm bg-surface text-on-surface-variant hover:border-outline">5</button>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-on-surface-variant">Energy</span>
+                  <div class="flex items-center gap-1 font-label text-label-sm">
+                    <span class="w-4 h-3 bg-primary border border-primary rounded-sm"></span>
+                    <span class="w-4 h-3 bg-primary border border-primary rounded-sm"></span>
+                    <span class="w-4 h-3 bg-primary border border-primary rounded-sm"></span>
+                    <span class="w-4 h-3 bg-surface border border-outline-variant rounded-sm"></span>
+                    <span class="w-4 h-3 bg-surface border border-outline-variant rounded-sm"></span>
+                    <span class="ml-1 text-on-surface tabular-nums">3/5</span>
+                  </div>
+                </div>
+                <p class="font-body text-body-sm text-on-surface-variant italic border-l-2 border-outline-variant pl-2.5">
+                  &#34;What did you learn today that surprised you?&#34;
+                </p>
+              </div>
+              <footer class="flex items-center justify-between pt-2 border-t border-outline-variant">
+                <span class="font-label text-label-sm text-on-surface-variant">0 words today</span>
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="px-3 py-1 bg-primary text-on-primary border border-primary rounded-sm font-label text-label-sm hover:bg-on-surface-variant">
+                  <span data-design-text-token="label-sm">Write</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Today's Habits Grouped -->
+          <section class="bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-3">
+            <header class="flex items-center justify-between border-b border-outline-variant pb-2">
+              <h2 class="font-headline text-headline-sm text-on-surface">Today&#39;s habits</h2>
+              <span class="font-label text-label-sm text-on-surface-variant tabular-nums">2 / 5 completed · [████░░░░░░] 40%</span>
+            </header>
+            <div class="grid grid-cols-3 gap-4">
+              <!-- Morning -->
+              <div class="flex flex-col gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase">Morning</span>
+                <div class="flex items-center justify-between p-2 bg-surface border border-success rounded-sm">
+                  <span class="flex items-center gap-2 font-body text-body-sm text-on-surface">
+                    <span class="text-success">✓</span>Deep work 90m
+                  </span>
+                  <span class="font-label text-label-sm text-success tabular-nums">14d</span>
+                </div>
+                <div class="flex items-center justify-between p-2 bg-surface border border-outline-variant rounded-sm">
+                  <span class="flex items-center gap-2 font-body text-body-sm text-on-surface">
+                    <span class="text-on-surface-variant">○</span>Chess 30m
+                  </span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">6d</span>
+                </div>
+              </div>
+              <!-- Afternoon -->
+              <div class="flex flex-col gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase">Afternoon</span>
+                <div class="flex items-center justify-between p-2 bg-surface border border-success rounded-sm">
+                  <span class="flex items-center gap-2 font-body text-body-sm text-on-surface">
+                    <span class="text-success">✓</span>Learn 60m
+                  </span>
+                  <span class="font-label text-label-sm text-success tabular-nums">21d</span>
+                </div>
+                <div class="flex items-center justify-between p-2 bg-surface border border-outline-variant rounded-sm">
+                  <span class="flex items-center gap-2 font-body text-body-sm text-on-surface">
+                    <span class="text-on-surface-variant">○</span>Share one thing
+                  </span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">4d</span>
+                </div>
+              </div>
+              <!-- Night -->
+              <div class="flex flex-col gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant uppercase">Night</span>
+                <div class="flex items-center justify-between p-2 bg-surface border border-outline-variant rounded-sm">
+                  <span class="flex items-center gap-2 font-body text-body-sm text-on-surface">
+                    <span class="text-on-surface-variant">○</span>Read 30m
+                  </span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">19d</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Reading Now + Life Heatmap -->
+          <div class="grid grid-cols-12 gap-4 items-stretch">
+            <!-- Reading Now (2 books) -->
+            <section class="col-span-6 bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-3">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-2">
+                <h2 class="font-headline text-headline-sm text-on-surface">Reading now</h2>
+                <a href="#" class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">Library →</a>
+              </header>
+              <div class="flex flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-3 p-2.5 bg-surface border border-outline-variant rounded-sm">
+                  <div class="flex flex-col gap-1 min-w-0">
+                    <span class="font-body text-body-sm text-on-surface truncate">Designing Data-Intensive Applications</span>
+                    <span class="font-label text-label-sm text-on-surface-variant tabular-nums">[██████░░░░] 60% · 312/520p</span>
+                  </div>
+                  <button type="button" class="shrink-0 px-2 py-1 bg-surface-container text-on-surface border border-outline-variant rounded-sm font-label text-label-sm hover:border-outline">+ pages</button>
+                </div>
+                <div class="flex items-center justify-between gap-3 p-2.5 bg-surface border border-outline-variant rounded-sm">
+                  <div class="flex flex-col gap-1 min-w-0">
+                    <span class="font-body text-body-sm text-on-surface truncate">Structure and Interpretation of Computer Programs</span>
+                    <span class="font-label text-label-sm text-on-surface-variant tabular-nums">[███░░░░░░░] 31% · 188/610p</span>
+                  </div>
+                  <button type="button" class="shrink-0 px-2 py-1 bg-surface-container text-on-surface border border-outline-variant rounded-sm font-label text-label-sm hover:border-outline">+ pages</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- Mini Life Heatmap of the Year -->
+            <section class="col-span-6 bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col justify-between gap-3">
+              <header class="flex items-center justify-between border-b border-outline-variant pb-2">
+                <h2 class="font-headline text-headline-sm text-on-surface">2026 Life Heatmap</h2>
+                <span class="font-label text-label-sm text-on-surface-variant tabular-nums">1,284 logged events</span>
+              </header>
+              <!-- Pixel Heatmap Grid (26 cols x 7 rows compact representation) -->
+              <div class="grid grid-cols-[repeat(26,minmax(0,1fr))] gap-1 py-1">
+                <!-- Row 1..7 simulated with varied monochrome + amber today cell -->
+                <span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-surface border border-outline-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span>
+                <span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface border border-outline-variant rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-accent rounded-none"></span>
+                <span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface border border-outline-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span>
+                <span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span>
+                <span class="aspect-square bg-surface border border-outline-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface border border-outline-variant rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span>
+                <span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-surface-container-highest rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span><span class="aspect-square bg-on-surface rounded-none"></span><span class="aspect-square bg-on-surface-variant rounded-none"></span><span class="aspect-square bg-outline rounded-none"></span>
+              </div>
+              <footer class="flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+                <span>Less</span>
+                <div class="flex items-center gap-1">
+                  <span class="w-2.5 h-2.5 bg-surface border border-outline-variant"></span>
+                  <span class="w-2.5 h-2.5 bg-surface-container-highest"></span>
+                  <span class="w-2.5 h-2.5 bg-outline"></span>
+                  <span class="w-2.5 h-2.5 bg-on-surface-variant"></span>
+                  <span class="w-2.5 h-2.5 bg-on-surface"></span>
+                </div>
+                <span>More</span>
+              </footer>
+            </section>
+          </div>
+        </main>
+      </div>
+
+      <!-- Right Sidebar (300px) - Context-Aware -->
+      <aside class="w-[300px] shrink-0 bg-surface-container-low border-l border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">CONTEXT</span>
+          <span class="font-label text-label-sm text-on-surface-variant">Today</span>
+        </div>
+
+        <!-- Daily Note Link Card -->
+        <div class="bg-surface-container border border-outline-variant rounded-sm p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-variant">Daily Note</span>
+            <span class="font-label text-label-sm text-accent">[[2026-12-06]]</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-variant">
+            3 linked notes · 2 synced tasks
+          </p>
+          <a href="#" class="text-left font-label text-label-sm text-on-surface hover:text-accent">Open in Notes →</a>
+        </div>
+
+        <!-- Inbox Summary -->
+        <div class="bg-surface-container border border-outline-variant rounded-sm p-3 flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-on-surface-variant">Inbox Triage</span>
+            <span class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm font-label text-label-sm text-on-surface tabular-nums">7</span>
+          </div>
+          <p class="font-body text-body-sm text-on-surface-variant">
+            Oldest item captured 2d ago.
+          </p>
+          <a href="#" class="font-label text-label-sm text-on-surface hover:text-accent">Triage inbox [g i] →</a>
+        </div>
+
+        <!-- Shortcut Reference -->
+        <div class="flex flex-col gap-2 border-t border-outline-variant pt-3">
+          <span class="font-label text-label-sm text-on-surface-variant uppercase">Keybindings</span>
+          <div class="flex flex-col gap-1.5 font-label text-label-sm text-on-surface-variant">
+            <div class="flex items-center justify-between"><span>Quick add</span><kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface">q</kbd></div>
+            <div class="flex items-center justify-between"><span>Global search</span><kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface">⌘K</kbd></div>
+            <div class="flex items-center justify-between"><span>Quick switcher</span><kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface">⌘O</kbd></div>
+            <div class="flex items-center justify-between"><span>Command palette</span><kbd class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-on-surface">⌘P</kbd></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Status Bar (26px) -->
+    <footer class="h-6 shrink-0 bg-surface-container-low border-t border-outline-variant px-3 flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 text-on-surface">
+          <span class="w-1.5 h-1.5 bg-success"></span>Saved · Encrypted
+        </span>
+        <span>318 vault files</span>
+      </div>
+      <div class="flex items-center gap-3 tabular-nums">
+        <span>2/5 habits</span>
+        <span>Sun 6 Dec 2026</span>
+      </div>
+    </footer>
+  </div>
+
+
+</body></html>

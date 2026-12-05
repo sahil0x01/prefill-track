@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Activity Record — prefill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#000000',
+        'on-surface': '#F5F5F5',
+        'surface-container-lowest': '#000000',
+        'surface-container-low': '#0A0A0A',
+        'surface-container': '#111111',
+        'surface-container-high': '#181818',
+        'surface-container-highest': '#222222',
+        'on-surface-variant': '#A3A3A3',
+        'outline': '#525252',
+        'outline-variant': '#262626',
+        'primary': '#FFFFFF',
+        'on-primary': '#000000',
+        'accent': '#F59E0B',
+        'on-accent': '#000000',
+        'accent-container': '#2A1700',
+        'on-accent-container': '#FBBF24',
+        'success': '#22C55E',
+        'on-success': '#000000',
+        'success-container': '#052E16',
+        'on-success-container': '#4ADE80',
+        'error': '#EF4444',
+        'on-error': '#000000',
+        'error-container': '#450A0A',
+        'on-error-container': '#F87171',
+        'dot-blue': '#3B82F6',
+        'dot-purple': '#A855F7',
+        'dot-cyan': '#06B6D4',
+        'dot-pink': '#EC4899',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'md': '2px',
+        'lg': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"JetBrains Mono"', 'sans-serif'],
+        'title': ['"JetBrains Mono"', 'sans-serif'],
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'micro': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-writing': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'micro': ['10px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+        'surface-enter': '120ms',
+        'surface-exit': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex-1 flex min-h-0">
+      <!-- Left Ribbon -->
+      <aside class="w-12 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col items-center justify-between py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-7 h-7 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm mb-2">p_</div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">home</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm bg-surface-container-high border border-outline text-accent"><span class="material-symbols-outlined text-[18px]">check_box</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">description</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">book_2</span></a>
+          <div class="w-5 h-px bg-outline-variant my-1"></div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">search</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">hub</span></a>
+        </div>
+        <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">settings</span></a>
+      </aside>
+
+      <!-- Left Sidebar -->
+      <aside class="w-[260px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">TRACK</span>
+          <span class="font-label text-label-sm text-on-surface-variant">Record</span>
+        </div>
+        <nav class="flex flex-col gap-0.5">
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span class="flex items-center gap-2 font-label text-label-lg"><span class="w-1.5 h-1.5 bg-accent"></span>Today</span><span>3</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">inbox</span>Inbox</span><span>7</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm bg-surface-container-high border border-outline-variant text-on-surface"><span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">history</span>Record</span></a>
+          <a href="#" class="flex items-center justify-between px-2 py-1.5 rounded-sm text-on-surface-variant hover:text-on-surface"><span class="flex items-center gap-2 font-label text-label-lg"><span class="material-symbols-outlined text-[15px]">rate_review</span>Review</span></a>
+        </nav>
+      </aside>
+
+      <!-- Center Workspace -->
+      <div class="flex-1 min-w-0 flex flex-col bg-surface">
+        <header class="h-9 shrink-0 bg-surface-container-low border-b border-outline-variant px-3 flex items-center justify-between">
+          <div class="font-label text-label-sm text-on-surface-variant">prefill / Track / <span class="text-on-surface">Record</span></div>
+          <div class="flex items-center gap-2">
+            <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 bg-surface border border-outline-variant rounded-sm font-body text-body-sm text-on-surface-variant"><span>Search…</span><kbd class="px-1 bg-surface-container border border-outline-variant rounded-sm text-micro">⌘K</kbd></button>
+            <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface-container text-on-surface border border-outline-variant rounded-sm font-label text-label-sm">+ Quick add <kbd class="px-1 bg-surface border border-outline-variant rounded-sm text-micro">q</kbd></button>
+          </div>
+        </header>
+
+        <main class="flex-1 p-5 overflow-y-auto flex flex-col gap-5">
+          <div class="flex items-center justify-between border-b border-outline-variant pb-3">
+            <div>
+              <h1 class="font-headline text-headline-lg text-on-surface">Activity Record</h1>
+              <p class="font-body text-body-sm text-on-surface-variant">Unified chronological log across Track, Notes, and Journal.</p>
+            </div>
+            <span class="font-label text-label-sm text-on-surface-variant tabular-nums">1,284 events in 2026</span>
+          </div>
+
+          <!-- Full-width Year Heatmap -->
+          <section class="bg-surface-container border border-outline-variant rounded-sm p-4 flex flex-col gap-2">
+            <div class="flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+              <span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span><span class="text-accent">Dec</span>
+            </div>
+            <div class="grid grid-cols-[repeat(52,minmax(0,1fr))] gap-1">
+              <span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-surface-container-highest"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-surface border border-outline-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span>
+              <span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-surface-container-highest"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span>
+              <span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-surface-container-highest"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span>
+              <span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-outline"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-on-surface-variant"></span><span class="h-2.5 bg-on-surface"></span><span class="h-2.5 bg-accent"></span>
+            </div>
+          </section>
+
+          <!-- Filter Chips -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button class="px-2.5 py-1 bg-primary text-on-primary border border-primary rounded-sm font-label text-label-sm">All</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Tasks</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Habits</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Reading</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Notes</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Journal</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Explore</button>
+            <button class="px-2.5 py-1 bg-surface-container text-on-surface-variant border border-outline-variant rounded-sm font-label text-label-sm hover:text-on-surface">Ideas</button>
+            <button class="px-2.5 py-1 bg-surface-container text-accent border border-outline-variant rounded-sm font-label text-label-sm hover:border-accent">@win</button>
+          </div>
+
+          <!-- Reverse-Chronological Timeline -->
+          <div class="flex flex-col gap-4">
+            <!-- Sun 6 Dec -->
+            <div class="flex flex-col gap-2">
+              <h2 class="font-headline text-headline-sm text-accent border-b border-outline-variant pb-1">Sun 6 Dec (Today)</h2>
+              <div class="flex flex-col gap-1.5 font-body text-body-sm">
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-success mr-2">✓</span>Finished task: Solve 3 graph problems (Dijkstra + Topo sort)</span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">09:42</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-on-surface mr-2">◼</span>Habit: Deep work 90m — 95m logged</span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">09:50</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-accent mr-2">✎</span>Wrote note: <a href="#" class="text-accent hover:underline">[[KV Cache]]</a> (+310 words)</span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">11:18</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-on-surface mr-2">◼</span>Habit: Read 30m — 22 pages (DDIA)</span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">13:05</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Sat 5 Dec -->
+            <div class="flex flex-col gap-2">
+              <h2 class="font-headline text-headline-sm text-on-surface border-b border-outline-variant pb-1">Sat 5 Dec</h2>
+              <div class="flex flex-col gap-1.5 font-body text-body-sm">
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-accent mr-2">★</span>Win: Zero-copy block allocator passed all 18 stress tests</span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">21:40</span>
+                </div>
+                <div class="flex items-center justify-between px-3 py-2 bg-surface-container border border-outline-variant rounded-sm">
+                  <span><span class="text-on-surface-variant mr-2">◉</span>Journal entry · Personal · mood 4/5 <span class="text-on-surface-variant ml-2">(encrypted)</span></span>
+                  <span class="font-label text-label-sm text-on-surface-variant tabular-nums">22:15</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <!-- Right Sidebar -->
+      <aside class="w-[300px] shrink-0 bg-surface-container-low border-l border-outline-variant flex flex-col p-3 gap-4">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">RECORD SUMMARY</span>
+        </div>
+        <div class="bg-surface-container border border-outline-variant rounded-sm p-3 flex flex-col gap-2 font-label text-label-sm">
+          <div class="flex justify-between"><span class="text-on-surface-variant">Tasks done (7d)</span><span class="text-success tabular-nums">19</span></div>
+          <div class="flex justify-between"><span class="text-on-surface-variant">Habit check-ins (7d)</span><span class="text-on-surface tabular-nums">29 / 35</span></div>
+          <div class="flex justify-between"><span class="text-on-surface-variant">Notes edited (7d)</span><span class="text-accent tabular-nums">14</span></div>
+          <div class="flex justify-between"><span class="text-on-surface-variant">Journal entries (7d)</span><span class="text-on-surface tabular-nums">6</span></div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="h-6 shrink-0 bg-surface-container-low border-t border-outline-variant px-3 flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <span class="inline-flex items-center gap-1.5 text-on-surface"><span class="w-1.5 h-1.5 bg-success"></span>Saved · Encrypted</span>
+      <span>Record · Privacy mode (journal content hidden)</span>
+    </footer>
+  </div>
+
+
+</body></html>

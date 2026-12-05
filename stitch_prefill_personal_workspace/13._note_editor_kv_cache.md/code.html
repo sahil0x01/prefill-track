@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Note Editor: KV Cache.md — prefill</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#000000',
+        'on-surface': '#F5F5F5',
+        'surface-container-lowest': '#000000',
+        'surface-container-low': '#0A0A0A',
+        'surface-container': '#111111',
+        'surface-container-high': '#181818',
+        'surface-container-highest': '#222222',
+        'on-surface-variant': '#A3A3A3',
+        'outline': '#525252',
+        'outline-variant': '#262626',
+        'primary': '#FFFFFF',
+        'on-primary': '#000000',
+        'accent': '#F59E0B',
+        'on-accent': '#000000',
+        'accent-container': '#2A1700',
+        'on-accent-container': '#FBBF24',
+        'success': '#22C55E',
+        'on-success': '#000000',
+        'success-container': '#052E16',
+        'on-success-container': '#4ADE80',
+        'error': '#EF4444',
+        'on-error': '#000000',
+        'error-container': '#450A0A',
+        'on-error-container': '#F87171',
+        'dot-blue': '#3B82F6',
+        'dot-purple': '#A855F7',
+        'dot-cyan': '#06B6D4',
+        'dot-pink': '#EC4899',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '2px',
+        'md': '2px',
+        'lg': '2px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'headline': ['"JetBrains Mono"', 'sans-serif'],
+        'title': ['"JetBrains Mono"', 'sans-serif'],
+        'body': ['"JetBrains Mono"', 'sans-serif'],
+        'label': ['"JetBrains Mono"', 'sans-serif'],
+        'micro': ['"JetBrains Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'headline-lg': ['20px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-writing': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.25px', fontWeight: '500' }],
+        'micro': ['10px', { lineHeight: '14px', letterSpacing: '0.5px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '80ms',
+        'surface-enter': '120ms',
+        'surface-exit': '80ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'linear',
+        'surface-enter': 'ease-out',
+        'surface-exit': 'ease-in',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full flex flex-col bg-surface text-on-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex-1 flex min-h-0">
+      <!-- Left Ribbon -->
+      <aside class="w-12 shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col items-center justify-between py-2">
+        <div class="flex flex-col items-center gap-1.5">
+          <div class="w-7 h-7 bg-primary text-on-primary rounded-sm flex items-center justify-center font-headline text-headline-sm mb-2">p_</div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">home</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">check_box</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm bg-surface-container-high border border-outline text-accent"><span class="material-symbols-outlined text-[18px]">description</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">book_2</span></a>
+          <div class="w-5 h-px bg-outline-variant my-1"></div>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">search</span></a>
+          <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">hub</span></a>
+        </div>
+        <a href="#" class="w-8 h-8 flex items-center justify-center rounded-sm border border-transparent text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[18px]">settings</span></a>
+      </aside>
+
+      <!-- Left Sidebar (Notes Vault Tree) -->
+      <aside class="w-[260px] shrink-0 bg-surface-container-low border-r border-outline-variant flex flex-col p-3 gap-3">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">NOTES</span>
+          <div class="flex items-center gap-1">
+            <button title="New note" class="w-6 h-6 flex items-center justify-center border border-outline-variant rounded-sm text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[14px]">note_add</span></button>
+            <button title="New whiteboard" class="w-6 h-6 flex items-center justify-center border border-outline-variant rounded-sm text-on-surface-variant hover:text-on-surface"><span class="material-symbols-outlined text-[14px]">draw</span></button>
+          </div>
+        </div>
+        <div class="flex flex-col gap-0.5 font-body text-body-sm">
+          <div class="flex items-center gap-1.5 px-1.5 py-1 text-on-surface-variant"><span class="material-symbols-outlined text-[14px]">folder_open</span>Learning</div>
+          <a href="#" class="flex items-center gap-2 pl-5 pr-2 py-1 rounded-sm bg-surface-container-high border border-outline-variant text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-accent">description</span>KV Cache.md
+          </a>
+          <a href="#" class="flex items-center gap-2 pl-5 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[14px]">description</span>PagedAttention.md
+          </a>
+          <a href="#" class="flex items-center gap-2 pl-5 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-dot-cyan">draw</span>Inference Architecture.board
+          </a>
+          <a href="#" class="flex items-center gap-2 pl-5 pr-2 py-1 rounded-sm text-on-surface-variant hover:text-on-surface">
+            <span class="material-symbols-outlined text-[14px] text-dot-cyan">draw</span>Batching Diagram.board
+          </a>
+          <div class="flex items-center gap-1.5 px-1.5 py-1 text-on-surface-variant mt-1"><span class="material-symbols-outlined text-[14px]">folder</span>Books</div>
+          <div class="flex items-center gap-1.5 px-1.5 py-1 text-on-surface-variant"><span class="material-symbols-outlined text-[14px]">folder</span>Daily</div>
+          <div class="flex items-center gap-1.5 px-1.5 py-1 text-on-surface-variant"><span class="material-symbols-outlined text-[14px]">folder</span>Templates</div>
+        </div>
+      </aside>
+
+      <!-- Center Workspace -->
+      <div class="flex-1 min-w-0 flex flex-col bg-surface">
+        <header class="h-9 shrink-0 bg-surface-container-low border-b border-outline-variant px-3 flex items-center justify-between">
+          <div class="font-label text-label-sm text-on-surface-variant">Learning / <span class="text-on-surface">KV Cache.md</span></div>
+          <div class="flex items-center gap-2">
+            <div class="inline-flex border border-outline-variant rounded-sm overflow-hidden font-label text-label-sm">
+              <button class="px-2 py-0.5 bg-surface text-on-surface-variant">Source</button>
+              <button class="px-2 py-0.5 bg-primary text-on-primary">Live</button>
+              <button class="px-2 py-0.5 bg-surface text-on-surface-variant">Reading</button>
+            </div>
+            <button type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-surface-container text-on-surface border border-outline-variant rounded-sm font-label text-label-sm">+ Quick add <kbd class="px-1 bg-surface border border-outline-variant rounded-sm text-micro">q</kbd></button>
+          </div>
+        </header>
+
+        <div class="h-8 shrink-0 bg-surface-container-low border-b border-outline-variant flex items-center">
+          <button class="inline-flex items-center gap-1.5 h-full px-3 bg-surface text-on-surface border-r border-outline-variant border-t-2 border-t-accent font-label text-label-sm">KV Cache.md</button>
+          <button class="inline-flex items-center gap-1.5 h-full px-3 bg-surface-container-low text-on-surface-variant border-r border-outline-variant font-label text-label-sm">Inference Architecture.board</button>
+        </div>
+
+        <!-- Centered Live Preview Editor -->
+        <main class="flex-1 px-8 py-6 overflow-y-auto">
+          <article class="max-w-2xl mx-auto flex flex-col gap-4">
+            <h1 class="font-headline text-[24px] leading-tight text-on-surface">KV Cache</h1>
+
+            <!-- Properties Block -->
+            <div class="bg-surface-container border border-outline-variant rounded-sm p-3 flex flex-col gap-1.5 font-label text-label-sm">
+              <div class="flex items-center gap-4"><span class="w-20 text-on-surface-variant">tags</span><span class="flex gap-1.5"><span class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-dot-cyan">#inference</span><span class="px-1.5 py-0.5 bg-surface border border-outline-variant rounded-sm text-dot-blue">#rust</span></span></div>
+              <div class="flex items-center gap-4"><span class="w-20 text-on-surface-variant">created</span><span class="text-on-surface">2026-11-28</span></div>
+              <div class="flex items-center gap-4"><span class="w-20 text-on-surface-variant">status</span><span class="text-accent">evergreen</span></div>
+              <div class="flex items-center gap-4"><span class="w-20 text-on-surface-variant">aliases</span><span class="text-on-surface-variant">Key-Value Cache, KV Memory</span></div>
+            </div>
+
+            <p class="font-body text-body-writing text-on-surface">
+              During autoregressive decoding, caching past key and value projections avoids recomputing attention over the entire prefix. In <a href="#" class="text-accent underline decoration-accent/50">[[PagedAttention]]</a>, contiguous virtual blocks map to non-contiguous physical pages in GPU HBM.
+            </p>
+
+            <!-- Callout -->
+            <div class="p-3 bg-accent-container/40 border border-accent rounded-sm flex flex-col gap-1">
+              <span class="font-label text-label-sm text-accent">! MEMORY BOTTLENECK</span>
+              <p class="font-body text-body-writing text-on-surface">
+                At batch size 64 and context 8192, a 70B model&#39;s KV cache exceeds 80 GB unless grouped-query attention (GQA) or FP8 quantization is enabled.
+              </p>
+            </div>
+
+            <h2 class="font-headline text-headline-md text-on-surface pt-2">Implementation checklist</h2>
+            <div class="flex flex-col gap-2 font-body text-body-writing">
+              <label class="flex items-center justify-between p-2 bg-surface-container border border-outline-variant rounded-sm">
+                <span class="flex items-center gap-2.5"><input type="checkbox" class="w-4 h-4 bg-surface border-outline rounded-sm"><span>Implement PagedAttention block table in Rust</span></span>
+                <span class="px-1.5 py-0.5 bg-accent-container text-on-accent-container border border-accent rounded-sm font-label text-label-sm">→ synced to Track</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2 bg-surface-container border border-outline-variant rounded-sm">
+                <input type="checkbox" checked class="w-4 h-4 bg-success border-success rounded-sm">
+                <span class="line-through text-on-surface-variant">Verify zero-copy tensor slice lifetimes</span>
+              </label>
+            </div>
+
+            <h2 class="font-headline text-headline-md text-on-surface pt-2">Block table layout (Rust)</h2>
+            <pre class="p-3 bg-surface-container border border-outline-variant rounded-sm font-body text-body-sm overflow-x-auto"><code><span class="text-accent">pub struct</span> <span class="text-on-surface">BlockTable</span> {
+    <span class="text-on-surface-variant">pub</span> logical_blocks: Vec&lt;usize&gt;,
+    <span class="text-on-surface-variant">pub</span> block_size: usize, <span class="text-on-surface-variant">// 16 tokens</span>
+}</code></pre>
+
+            <!-- LaTeX Formula -->
+            <div class="p-3 bg-surface-container-low border border-outline-variant rounded-sm text-center font-headline text-body-md text-on-surface">
+              M<sub>kv</sub> = 2 · n<sub>layers</sub> · n<sub>heads</sub> · d<sub>head</sub> · seq_len · bytes
+            </div>
+
+            <!-- Embedded Image -->
+            <figure class="flex flex-col gap-1.5">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrByvgyI2oS_ujqP_SqFPKKQpbhvQd97CTTF7ZUvYzf4C6DoTl7rJKjSKLV1xhX2lW485Fq-MpCcuIfyd2dEBQO2SkSjoafGIE41aUYon5Cc8nN7KnkErlo7oWL9X7XS2Q1bFq_yo-7lKQAY7MMeg_v2Td3lvjFyPBD8Nc1vZNZafCGofDnkj_veJMSBA4cSiWr_CPDdvjliA6f7lhQOUysFEFAxoX30pNMXiwCcBSZxDVDx67jW_3fMs69e" alt="KV Cache GPU HBM Memory Blocks" class="w-full h-48 object-cover border border-outline-variant rounded-sm">
+              <figcaption class="font-label text-label-sm text-on-surface-variant">Fig 1. Physical vs logical KV cache blocks in HBM.</figcaption>
+            </figure>
+          </article>
+        </main>
+      </div>
+
+      <!-- Right Sidebar: Backlinks & Outline -->
+      <aside class="w-[300px] shrink-0 bg-surface-container-low border-l border-outline-variant flex flex-col p-3 gap-4 overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-outline-variant pb-2">
+          <span class="font-headline text-label-lg text-on-surface">BACKLINKS (4)</span>
+        </div>
+        <div class="flex flex-col gap-2">
+          <span class="font-label text-label-sm text-on-surface-variant uppercase">Linked mentions (3)</span>
+          <div class="p-2.5 bg-surface-container border border-outline-variant rounded-sm flex flex-col gap-1">
+            <span class="font-label text-label-sm text-accent">PagedAttention.md</span>
+            <p class="font-body text-body-sm text-on-surface-variant">…reduces fragmentation in <span class="text-accent">[[KV Cache]]</span> by 96%…</p>
+          </div>
+          <div class="p-2.5 bg-surface-container border border-outline-variant rounded-sm flex flex-col gap-1">
+            <span class="font-label text-label-sm text-accent">2026-12-06.md</span>
+            <p class="font-body text-body-sm text-on-surface-variant">…finished <span class="text-accent">[[KV Cache]]</span> allocator tests…</p>
+          </div>
+          <span class="font-label text-label-sm text-on-surface-variant uppercase pt-2">Unlinked mentions (1)</span>
+          <div class="p-2.5 bg-surface-container border border-outline-variant rounded-sm flex flex-col gap-1">
+            <span class="font-label text-label-sm text-on-surface">DDIA Notes.md</span>
+            <p class="font-body text-body-sm text-on-surface-variant">…similar to key-value cache eviction…</p>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5 border-t border-outline-variant pt-3">
+          <span class="font-headline text-label-lg text-on-surface">OUTLINE</span>
+          <a href="#" class="font-body text-body-sm text-on-surface">KV Cache</a>
+          <a href="#" class="pl-3 font-body text-body-sm text-on-surface-variant hover:text-on-surface">Implementation checklist</a>
+          <a href="#" class="pl-3 font-body text-body-sm text-on-surface-variant hover:text-on-surface">Block table layout (Rust)</a>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="h-6 shrink-0 bg-surface-container-low border-t border-outline-variant px-3 flex items-center justify-between font-label text-label-sm text-on-surface-variant">
+      <span class="inline-flex items-center gap-1.5 text-on-surface"><span class="w-1.5 h-1.5 bg-success"></span>Saved · Encrypted</span>
+      <span>482 words · 3 min read · Live preview</span>
+    </footer>
+  </div>
+
+
+</body></html>
