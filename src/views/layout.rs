@@ -7,7 +7,12 @@ use topcoat::{
 
 use crate::{views::common::trusted, views::shell};
 
-pub(crate) fn document_head(title: &str) -> topcoat::view::Unescaped<String> {
+pub(crate) fn document_head(title: &str, with_editor: bool) -> topcoat::view::Unescaped<String> {
+    let editor_script = if with_editor {
+        r#"<script src="/dist/editor.js" defer></script>"#
+    } else {
+        ""
+    };
     trusted(format!(
         r##"<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,6 +23,7 @@ pub(crate) fn document_head(title: &str) -> topcoat::view::Unescaped<String> {
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/katex/katex.min.css">
 <script src="/dist/app.js" defer></script>
+{editor_script}
 <title>{title} — prefill</title>"##,
         title = html_escape::encode_text(title)
     ))
