@@ -536,7 +536,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                 </div>
 
                 <div class="row between small muted" style="margin-bottom:10px">
-                    <span class="pf-progress"><span class="bar">(bar)</span><span>(format!("{} of {} tasks done", done_tasks.len(), tasks.len()))</span></span>
+                    <span class="pf-progress"><span class="bar">(bar.clone())</span><span>(format!("{} of {} tasks done", done_tasks.len(), tasks.len()))</span></span>
                     <span class="pf-badge">(record.status.as_str())</span>
                 </div>
 
