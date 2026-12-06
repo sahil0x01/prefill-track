@@ -605,8 +605,8 @@ class RichEditor {
 
   updateCounts() {
     const { words, chars } = wordStats(this.getPlainText());
-    const counter = $("#pf-word-count");
-    if (counter) counter.textContent = `${words} words · ${chars} chars`;
+    for (const el of $$("[data-word-count], #pf-word-count"))
+      el.textContent = `${words} words · ${chars} chars`;
     const footer = $("[data-editor-count]");
     if (footer) footer.textContent = `${words} words · ${chars} characters`;
   }
@@ -629,8 +629,8 @@ class RichEditor {
       this.dirty = false;
       setSaveState("saved", data.saved_at ? "saved" : "saved");
       if (typeof data.word_count === "number") {
-        const counter = $("#pf-word-count");
-        if (counter) counter.textContent = `${data.word_count} words`;
+        for (const el of $$("[data-word-count], #pf-word-count"))
+          el.textContent = `${data.word_count} words`;
       }
       window.dispatchEvent(new CustomEvent("prefill:saved", { detail: data }));
     } catch (error) {

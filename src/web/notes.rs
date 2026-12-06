@@ -591,7 +591,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                     </div>
                     <div class="row" style="gap:6px;margin-left:auto">
                         <span class="pf-save-state" data-save-state="true">"ready"</span>
-                        <span class="tiny muted" id="pf-word-count">(format!("{} words", words))</span>
+                        <span class="tiny muted" data-word-count="true">(format!("{} words", words))</span>
                     </div>
                 </div>
 

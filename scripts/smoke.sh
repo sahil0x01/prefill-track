@@ -119,6 +119,9 @@ if [ -n "$NID" ]; then
   ids=$(printf '%s' "$page" | grep -o 'id="pf-save-state"' | wc -l | tr -d ' ')
   [ "$ids" = "1" ] && pass "single pf-save-state id" || fail "pf-save-state id count: $ids"
   printf '%s' "$page" | grep -qF 'data-save-state="true"' && pass "note has local save state" || fail "note missing local save state"
+  wids=$(printf '%s' "$page" | grep -o 'id="pf-word-count"' | wc -l | tr -d ' ')
+  [ "$wids" = "1" ] && pass "single pf-word-count id" || fail "pf-word-count id count: $wids"
+  printf '%s' "$page" | grep -qF 'data-word-count="true"' && pass "note has local word count" || fail "note missing local word count"
 fi
 req POST /notes "title=Second+note&kind=note" 303
 req POST /folders "name=Research" 303
