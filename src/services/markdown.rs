@@ -527,6 +527,13 @@ mod tests {
     }
 
     #[test]
+    fn escaped_dollars_stay_literal() {
+        let rendered = render_with_index(r"Costs \$5 and $x$ here.", &NoteIndex::default());
+        assert!(rendered.html.contains("$5"));
+        assert_eq!(rendered.html.matches("class=\"math\"").count(), 1);
+    }
+
+    #[test]
     fn unsafe_html_is_removed() {
         let cleaned = sanitize_html("<script>alert(1)</script><p onclick=\"x\">ok</p>");
         assert!(!cleaned.contains("script"));

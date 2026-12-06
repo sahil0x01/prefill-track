@@ -290,6 +290,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn flash_query_params_go_before_fragments() {
+        assert_eq!(
+            flash_url("/settings#data", Some("Imported 2 items"), None),
+            "/settings?toast=Imported%202%20items#data"
+        );
+        assert_eq!(
+            flash_url("/search?q=kv", None, Some("No results")),
+            "/search?q=kv&error=No%20results"
+        );
+    }
+
+    #[test]
     fn progress_bar_is_ten_cells() {
         let (bar, percent) = progress(6, 10);
         assert_eq!(bar, "[██████░░░░]");

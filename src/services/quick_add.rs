@@ -524,6 +524,14 @@ mod tests {
     }
 
     #[test]
+    fn tokens_do_not_run_the_remaining_words_together() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
+        let parsed = ParsedTask::parse("Draft p2 tomorrow notes", today);
+        assert_eq!(parsed.title, "Draft notes");
+        assert_eq!(parsed.due_date, Some(today + chrono::Duration::days(1)));
+    }
+
+    #[test]
     fn wikilinks_are_lifted_out_of_task_titles() {
         let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
         let parsed = ParsedTask::parse("Finish [[KV Cache]] notes p2", today);
