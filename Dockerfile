@@ -18,19 +18,16 @@ COPY migrations ./migrations
 RUN touch src/main.rs && cargo build --release
 
 FROM debian:bookworm-slim AS runtime
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system --gid 10001 prefill \
-    && useradd --system --uid 10001 --gid prefill --home-dir /app --shell /usr/sbin/nologin prefill
 WORKDIR /app
 COPY --from=builder /app/target/release/prefill /usr/local/bin/prefill
+COPY --from=builder /app/target/release/healthcheck /usr/local/bin/healthcheck
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=frontend /app/static ./static
-RUN mkdir -p uploads && chown -R prefill:prefill /app
-USER prefill
+RUN mkdir -p uploads && chown -R 10001:10001 /app
+USER 10001:10001
 ENV HOST=0.0.0.0
 ENV PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:3000/health || exit 1
+    CMD ["healthcheck"]
 CMD ["prefill"]
