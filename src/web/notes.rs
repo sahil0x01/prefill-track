@@ -363,7 +363,7 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                     <form method="post" action="/folders" class="row" style="gap:4px;margin-top:6px">
                         <input type="hidden" name="redirect" value="/notes">
                         <input class="pf-input" name="name" placeholder="New folder" maxlength="100" required="true" aria-label="Folder name" style="min-width:0">
-                        <button class="pf-btn sm" type="submit">"+"</button>
+                        <button class="pf-btn sm" type="submit" aria-label="Create folder">"+"</button>
                     </form>
                 </div>
                 <div class="pf-context-section">

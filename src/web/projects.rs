@@ -621,7 +621,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                                         <form method="post" action=(format!("/tasks/{}/move", task.id))>
                                                             <input type="hidden" name="board_status" value=(move_status)>
                                                             <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
-                                                            <button class="pf-btn ghost sm" type="submit" title=(format!("Move to {}", move_status))>
+                                                            <button class="pf-btn ghost sm" type="submit" title=(format!("Move to {}", move_status)) aria-label=(format!("Move to {}", move_status))>
                                                                 <span class="icon icon-xs">(if move_status == "published" { "last_page" } else { "arrow_forward" })</span>
                                                             </button>
                                                         </form>
@@ -636,7 +636,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                     <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
                                     <input type="hidden" name="priority" value="2">
                                     <input class="pf-input" name="title" placeholder="Add…" aria-label="Add task" required="true" style="min-height:24px;font-size:10px">
-                                    <button class="pf-btn sm" type="submit">"+"</button>
+                                    <button class="pf-btn sm" type="submit" aria-label="Add task">"+"</button>
                                 </form>
                             </div>
                         }
