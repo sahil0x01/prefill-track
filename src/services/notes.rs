@@ -7,7 +7,7 @@ use crate::{
     models::{Note, SavedSearch},
     services::{
         board::{empty_board, render_preview, validate_board},
-        markdown::{RenderedMarkdown, render_markdown, word_count},
+        markdown::{RenderedMarkdown, render_markdown},
     },
 };
 
@@ -282,16 +282,6 @@ async fn update_links_after_rename(
         let _ = save_markdown(pool, user_id, id, &replaced).await;
     }
     Ok(())
-}
-
-pub async fn word_count_for(pool: &PgPool, user_id: Uuid, note_id: Uuid) -> Result<i32, sqlx::Error> {
-    let markdown: String =
-        sqlx::query_scalar("SELECT content_md FROM notes WHERE id = $1 AND user_id = $2")
-            .bind(note_id)
-            .bind(user_id)
-            .fetch_one(pool)
-            .await?;
-    Ok(word_count(&markdown))
 }
 
 pub async fn save_search(

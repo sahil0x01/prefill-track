@@ -35,7 +35,6 @@ pub struct BookDisplay {
     #[sqlx(flatten)]
     pub book: Book,
     pub current_page: Option<i32>,
-    pub progress_count: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -320,11 +319,6 @@ pub async fn mood_buttons(
         </div>
     })
 }
-
-pub fn protocol_icon_for(habit: &Habit) -> &'static str {
-    protocol_icon(&habit.protocol)
-}
-
 pub fn protocol_name(habit: &Habit) -> &'static str {
     protocol_label(&habit.protocol)
 }
