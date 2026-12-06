@@ -5,9 +5,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use topcoat::{
     Result,
-    StatusCode,
     context::Cx,
     router::{
+        StatusCode,
         content::{Form, Json},
         error::{SeeOther, see_other},
         page, path_param, route,
@@ -232,7 +232,7 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
     tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let now = Utc::now();
     let boards = all_notes.iter().filter(|entry| entry.kind == "board").count();
-    let templates = all_notes.iter().filter(|entry| entry.kind == "template").count();
+    let template_count = all_notes.iter().filter(|entry| entry.kind == "template").count();
 
     Ok(view! {
         <div class="pf-content-grid">
@@ -380,7 +380,7 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                     <h3>"At a glance"</h3>
                     <div class="pf-card compact stack" style="gap:4px">
                         <div class="row between small"><span class="muted">"Boards"</span><span>(boards)</span></div>
-                        <div class="row between small"><span class="muted">"Templates"</span><span>(templates)</span></div>
+                        <div class="row between small"><span class="muted">"Templates"</span><span>(template_count)</span></div>
                         <div class="row between small"><span class="muted">"Daily notes"</span><a href="/daily">"open"</a></div>
                     </div>
                 </div>
@@ -583,7 +583,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                 </div>
 
                 <div class="pf-note-wrap" data-editor="note" data-note-id=(record.id.to_string()) data-save-url=(format!("/api/notes/{}", record.id)) data-mode=(mode.as_str()) data-spellcheck=(if user.spellcheck { "true" } else { "false" })>
-                    <input type="hidden" data-initial-html value=(record.content_html.as_str())>
+                    <textarea data-initial-html hidden="true">(record.content_html.as_str())</textarea>
                     <div class="pf-note-headline">
                         <input class="pf-note-title-input" data-note-title value=(record.title.as_str()) maxlength="200" aria-label="Note title">
                         <div class="row wrap" style="gap:6px">
@@ -998,10 +998,10 @@ pub async fn delete_folder(cx: &Cx) -> Result<SeeOther> {
 }
 
 #[page("/(app)/templates")]
-pub async fn templates(cx: &Cx) -> Result<impl View> {
+pub async fn templates_page(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let templates: Vec<Note> = sqlx::query_as(
+    let template_list: Vec<Note> = sqlx::query_as(
         "SELECT * FROM notes WHERE user_id=$1 AND kind='template' ORDER BY lower(title)",
     )
     .bind(user.id)
@@ -1115,12 +1115,12 @@ pub async fn use_template(cx: &Cx, Form(form): Form<UseTemplateForm>) -> Result<
     }
 }
 
-#[page("/(app)/daily")]
-pub async fn daily(cx: &Cx) -> Result<SeeOther> {
+#[route(GET "/(app)/daily")]
+pub async fn daily_today(cx: &Cx) -> Result<SeeOther> {
     Ok(see_other(format!("/daily/{}", today_for(current(cx)).format("%Y-%m-%d"))))
 }
 
-#[page("/(app)/daily/{day}")]
+#[route(GET "/(app)/daily/{day}")]
 pub async fn daily_on(cx: &Cx) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
