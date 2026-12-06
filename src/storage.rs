@@ -63,6 +63,19 @@ impl Storage {
         (self.client.is_some() && self.bucket.is_some()) || self.local_dir.is_some()
     }
 
+    pub async fn ensure_bucket(&self) {
+        let (Some(client), Some(bucket)) = (&self.client, &self.bucket) else {
+            return;
+        };
+        if client.head_bucket().bucket(bucket).send().await.is_ok() {
+            return;
+        }
+        match client.create_bucket().bucket(bucket).send().await {
+            Ok(_) => tracing::info!("created object storage bucket {bucket}"),
+            Err(error) => tracing::warn!("object storage bucket {bucket} is not ready: {error}"),
+        }
+    }
+
     fn local_path(&self, key: &str) -> Result<PathBuf, StorageError> {
         if !valid_key(key) {
             return Err(StorageError::Request);
