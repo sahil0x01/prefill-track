@@ -80,9 +80,16 @@ Migrations run automatically when the app boots. Take a database backup before
 pulling a release that changes the schema:
 
 ```bash
-docker exec prefill-track-prod-postgres-1 \
-  pg_dump -U prefill prefill | gzip > /root/backups/prefill-track-$(date +%F).sql.gz
+/opt/prefill-track/scripts/backup.sh
 ```
+
+Install it as a daily cron job:
+
+```cron
+40 3 * * * root /opt/prefill-track/scripts/backup.sh >> /var/log/prefill-track-backup.log 2>&1
+```
+
+It keeps 14 days of compressed dumps in `/root/backups`.
 
 ## Verify
 
