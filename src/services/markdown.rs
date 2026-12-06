@@ -555,7 +555,8 @@ mod tests {
     fn code_is_not_treated_as_wikilink() {
         let index = index_with("Target", Uuid::new_v4());
         let rendered = render_with_index("`[[Target]]` and [[Target]]", &index);
-        assert!(rendered.html.contains("`[[Target]]`"));
+        assert!(rendered.html.contains("<code>[[Target]]</code>"));
+        assert_eq!(rendered.html.matches("class=\"wikilink\"").count(), 1);
     }
 
     #[test]
