@@ -88,11 +88,12 @@ pub(crate) fn week_days(today: NaiveDate, week_start: i16) -> Vec<NaiveDate> {
 pub async fn habits(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let habits: Vec<Habit> =
-        sqlx::query_as("SELECT * FROM habits WHERE user_id = $1 AND active ORDER BY sort_order, lower(name)")
-            .bind(user.id)
-            .fetch_all(pool)
-            .await?;
+    let habits: Vec<Habit> = sqlx::query_as(
+        "SELECT * FROM habits WHERE user_id = $1 AND active ORDER BY sort_order, lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
     let logs: Vec<HabitLog> = sqlx::query_as(
         "SELECT * FROM habit_logs WHERE user_id = $1 AND completed AND log_date >= $2",
     )
@@ -289,11 +290,12 @@ pub async fn habits(cx: &Cx) -> Result<impl View> {
 pub async fn habit_detail(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let habit: Option<Habit> = sqlx::query_as("SELECT * FROM habits WHERE id = $1 AND user_id = $2")
-        .bind(habit_id(cx)?)
-        .bind(user.id)
-        .fetch_optional(pool)
-        .await?;
+    let habit: Option<Habit> =
+        sqlx::query_as("SELECT * FROM habits WHERE id = $1 AND user_id = $2")
+            .bind(habit_id(cx)?)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?;
     let Some(record) = habit else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -310,18 +312,25 @@ pub async fn habit_detail(cx: &Cx) -> Result<impl View> {
         .map(|log| log.log_date)
         .collect();
     let completed_set: HashSet<NaiveDate> = completed_dates.iter().copied().collect();
-    let counts: HashMap<NaiveDate, i64> = completed_dates
-        .iter()
-        .map(|date| (*date, 1))
-        .collect();
+    let counts: HashMap<NaiveDate, i64> = completed_dates.iter().map(|date| (*date, 1)).collect();
     let today = today_for(user);
     let cells = heatmap_cells(today, &counts, 26);
     let days = week_days(today, user.week_start);
     let streak = streak_for_dates(today, &completed_dates);
     let thirty_ago = today - Duration::days(29);
-    let last_30 = completed_dates.iter().filter(|date| **date > thirty_ago).count();
-    let total_minutes: i64 = logs.iter().filter_map(|log| log.minutes).map(i64::from).sum();
-    let week_checks = days.iter().filter(|day| completed_set.contains(day)).count();
+    let last_30 = completed_dates
+        .iter()
+        .filter(|date| **date > thirty_ago)
+        .count();
+    let total_minutes: i64 = logs
+        .iter()
+        .filter_map(|log| log.minutes)
+        .map(i64::from)
+        .sum();
+    let week_checks = days
+        .iter()
+        .filter(|day| completed_set.contains(day))
+        .count();
     let redirect = format!("/habits/{}", record.id);
 
     Ok(view! {
@@ -482,7 +491,11 @@ pub async fn habit_detail(cx: &Cx) -> Result<impl View> {
 pub async fn create_habit(cx: &Cx, Form(form): Form<HabitForm>) -> Result<SeeOther> {
     let name = form.name.trim();
     if name.is_empty() {
-        return Ok(see_other(flash_url("/habits?new=1", None, Some("Name the habit."))));
+        return Ok(see_other(flash_url(
+            "/habits?new=1",
+            None,
+            Some("Name the habit."),
+        )));
     }
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO habits (user_id, name, description, protocol, target_minutes, unit)
@@ -490,14 +503,39 @@ pub async fn create_habit(cx: &Cx, Form(form): Form<HabitForm>) -> Result<SeeOth
     )
     .bind(current(cx).id)
     .bind(name.chars().take(120).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(protocol(form.protocol.as_deref()))
-    .bind(form.target_minutes.filter(|minutes| *minutes > 0 && *minutes <= 1440))
-    .bind(form.unit.unwrap_or_else(|| "minutes".to_owned()).chars().take(20).collect::<String>())
+    .bind(
+        form.target_minutes
+            .filter(|minutes| *minutes > 0 && *minutes <= 1440),
+    )
+    .bind(
+        form.unit
+            .unwrap_or_else(|| "minutes".to_owned())
+            .chars()
+            .take(20)
+            .collect::<String>(),
+    )
     .fetch_one(pool(cx))
     .await?;
-    log_activity(pool(cx), current(cx).id, "habit.create", "Created a habit", name, Some("habit"), Some(id)).await;
-    let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/habits/{id}"));
+    log_activity(
+        pool(cx),
+        current(cx).id,
+        "habit.create",
+        "Created a habit",
+        name,
+        Some("habit"),
+        Some(id),
+    )
+    .await;
+    let target =
+        crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/habits/{id}"));
     Ok(see_other(flash_url(&target, Some("Habit created"), None)))
 }
 
@@ -511,10 +549,25 @@ pub async fn update_habit(cx: &Cx, Form(form): Form<HabitUpdateForm>) -> Result<
     .bind(habit_id(cx)?)
     .bind(current(cx).id)
     .bind(form.name.trim().chars().take(120).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(protocol(form.protocol.as_deref()))
-    .bind(form.target_minutes.filter(|minutes| *minutes > 0 && *minutes <= 1440))
-    .bind(form.unit.unwrap_or_else(|| "minutes".to_owned()).chars().take(20).collect::<String>())
+    .bind(
+        form.target_minutes
+            .filter(|minutes| *minutes > 0 && *minutes <= 1440),
+    )
+    .bind(
+        form.unit
+            .unwrap_or_else(|| "minutes".to_owned())
+            .chars()
+            .take(20)
+            .collect::<String>(),
+    )
     .bind(active)
     .execute(pool(cx))
     .await?;
@@ -582,7 +635,9 @@ pub async fn log_habit(cx: &Cx, Form(form): Form<LogForm>) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
     let date = parse_date(form.date.as_deref()).unwrap_or_else(|| today_for(user));
-    let minutes = form.minutes.filter(|minutes| *minutes > 0 && *minutes <= 1440);
+    let minutes = form
+        .minutes
+        .filter(|minutes| *minutes > 0 && *minutes <= 1440);
     let note = form.note.unwrap_or_default();
     let owned: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM habits WHERE id=$1 AND user_id=$2)")

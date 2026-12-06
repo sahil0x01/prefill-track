@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use topcoat::{
     cookie::CookieLayer,
-    router::{Router, RouterBuilderDiscoverExt, RouterBuilderDirectoryExt, TrustedProxies},
+    router::{Router, RouterBuilderDirectoryExt, RouterBuilderDiscoverExt, TrustedProxies},
 };
 
 mod auth;

@@ -82,9 +82,7 @@ fn signup_error(code: Option<&str>) -> Option<&'static str> {
     match code {
         Some("exists") => Some("An account with this email already exists. Sign in instead."),
         Some("email") => Some("Enter a valid email."),
-        Some("password") => {
-            Some("Use at least 12 characters, without spaces at either end.")
-        }
+        Some("password") => Some("Use at least 12 characters, without spaces at either end."),
         _ => None,
     }
 }
@@ -104,10 +102,7 @@ fn safe_next(next: Option<&str>) -> String {
 }
 
 fn login_redirect(query: &LoginQuery, code: &str) -> SeeOther {
-    let mut url = format!(
-        "/login?error={}",
-        urlencoding::encode(code)
-    );
+    let mut url = format!("/login?error={}", urlencoding::encode(code));
     if let Some(email) = &query.email {
         url.push_str("&email=");
         url.push_str(&urlencoding::encode(email));
@@ -446,7 +441,9 @@ pub async fn reset(cx: &Cx) -> Result<impl View> {
     let token = query.token.unwrap_or_default();
     let error = query.error.as_deref();
     let error_message = match error {
-        Some("invalid") => Some("This reset link has expired or was already used. Request a new one."),
+        Some("invalid") => {
+            Some("This reset link has expired or was already used. Request a new one.")
+        }
         Some("password") => Some("Use at least 12 characters, without spaces at either end."),
         Some("confirm") => Some("The two passwords don't match."),
         _ => None,

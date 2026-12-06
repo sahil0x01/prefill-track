@@ -16,7 +16,7 @@ use crate::{
     models::InboxItem,
     services::notes::create_note,
     state::pool,
-    views::common::{fmt_day_year, flash_url, relative_time, truncate_chars},
+    views::common::{flash_url, fmt_day_year, relative_time, truncate_chars},
 };
 
 path_param!(item_id: Uuid else not_found);
@@ -251,14 +251,24 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
 pub async fn capture(cx: &Cx, Form(form): Form<CaptureForm>) -> Result<SeeOther> {
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/inbox", None, Some("Write something to capture."))));
+        return Ok(see_other(flash_url(
+            "/inbox",
+            None,
+            Some("Write something to capture."),
+        )));
     }
     sqlx::query(
         "INSERT INTO inbox_items (user_id, title, note, source) VALUES ($1, $2, $3, 'manual')",
     )
     .bind(current(cx).id)
     .bind(title.chars().take(500).collect::<String>())
-    .bind(form.note.unwrap_or_default().chars().take(4000).collect::<String>())
+    .bind(
+        form.note
+            .unwrap_or_default()
+            .chars()
+            .take(4000)
+            .collect::<String>(),
+    )
     .execute(pool(cx))
     .await?;
     log_activity(
@@ -271,14 +281,22 @@ pub async fn capture(cx: &Cx, Form(form): Form<CaptureForm>) -> Result<SeeOther>
         None,
     )
     .await;
-    Ok(see_other(flash_url(&return_to(form.redirect.as_deref()), Some("Captured to inbox"), None)))
+    Ok(see_other(flash_url(
+        &return_to(form.redirect.as_deref()),
+        Some("Captured to inbox"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/inbox/{item_id}/update")]
 pub async fn update(cx: &Cx, Form(form): Form<UpdateForm>) -> Result<SeeOther> {
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/inbox", None, Some("A title is required."))));
+        return Ok(see_other(flash_url(
+            "/inbox",
+            None,
+            Some("A title is required."),
+        )));
     }
     sqlx::query(
         "UPDATE inbox_items SET title = $3, note = $4 WHERE id = $1 AND user_id = $2
@@ -287,7 +305,13 @@ pub async fn update(cx: &Cx, Form(form): Form<UpdateForm>) -> Result<SeeOther> {
     .bind(item_id(cx)?)
     .bind(current(cx).id)
     .bind(title.chars().take(500).collect::<String>())
-    .bind(form.note.unwrap_or_default().chars().take(4000).collect::<String>())
+    .bind(
+        form.note
+            .unwrap_or_default()
+            .chars()
+            .take(4000)
+            .collect::<String>(),
+    )
     .execute(pool(cx))
     .await?;
     Ok(see_other("/inbox"))
@@ -305,7 +329,11 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
     .fetch_optional(pool)
     .await?;
     let Some(item) = item else {
-        return Ok(see_other(flash_url("/inbox", None, Some("That item was already triaged."))));
+        return Ok(see_other(flash_url(
+            "/inbox",
+            None,
+            Some("That item was already triaged."),
+        )));
     };
     let kind = form.as_kind.as_deref().unwrap_or("task");
     match kind {
@@ -318,7 +346,16 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             match create_note(pool, user.id, &item.title, "note", None, &body, None).await {
                 Ok(note) => {
                     mark_triaged(pool, user.id, item.id).await?;
-                    log_activity(pool, user.id, "inbox.triage", "Triaged to note", &item.title, Some("note"), Some(note.id)).await;
+                    log_activity(
+                        pool,
+                        user.id,
+                        "inbox.triage",
+                        "Triaged to note",
+                        &item.title,
+                        Some("note"),
+                        Some(note.id),
+                    )
+                    .await;
                     return Ok(see_other(flash_url(
                         &format!("/notes/{}", note.id),
                         Some("Turned into a note"),
@@ -344,8 +381,21 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             .fetch_one(pool)
             .await?;
             mark_triaged(pool, user.id, item.id).await?;
-            log_activity(pool, user.id, "inbox.triage", "Triaged to idea", &item.title, Some("idea"), Some(idea_id)).await;
-            return Ok(see_other(flash_url("/ideas", Some("Saved as an idea"), None)));
+            log_activity(
+                pool,
+                user.id,
+                "inbox.triage",
+                "Triaged to idea",
+                &item.title,
+                Some("idea"),
+                Some(idea_id),
+            )
+            .await;
+            return Ok(see_other(flash_url(
+                "/ideas",
+                Some("Saved as an idea"),
+                None,
+            )));
         }
         _ => {
             let project_id = parse_uuid(form.project_id.as_deref());
@@ -391,17 +441,34 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             .fetch_one(pool)
             .await?;
             mark_triaged(pool, user.id, item.id).await?;
-            log_activity(pool, user.id, "inbox.triage", "Triaged to task", &item.title, Some("task"), Some(task_id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "inbox.triage",
+                "Triaged to task",
+                &item.title,
+                Some("task"),
+                Some(task_id),
+            )
+            .await;
             let destination = match project_id {
                 Some(project) => format!("/projects/{project}"),
                 None => "/inbox".to_owned(),
             };
-            return Ok(see_other(flash_url(&destination, Some("Turned into a task"), None)));
+            return Ok(see_other(flash_url(
+                &destination,
+                Some("Turned into a task"),
+                None,
+            )));
         }
     }
 }
 
-async fn mark_triaged(pool: &sqlx::PgPool, user_id: Uuid, item_id: Uuid) -> Result<(), sqlx::Error> {
+async fn mark_triaged(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    item_id: Uuid,
+) -> Result<(), sqlx::Error> {
     sqlx::query(
         "UPDATE inbox_items SET status = 'triaged', triaged_at = now() WHERE id = $1 AND user_id = $2",
     )
@@ -433,5 +500,9 @@ pub async fn restore(cx: &Cx) -> Result<SeeOther> {
     .bind(current(cx).id)
     .execute(pool(cx))
     .await?;
-    Ok(see_other(flash_url("/inbox", Some("Back in the inbox"), None)))
+    Ok(see_other(flash_url(
+        "/inbox",
+        Some("Back in the inbox"),
+        None,
+    )))
 }

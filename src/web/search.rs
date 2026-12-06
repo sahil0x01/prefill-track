@@ -257,7 +257,10 @@ pub async fn api_picker(cx: &Cx) -> Result<Json<Vec<SearchHit>>> {
     let user = current(cx);
     let query = query_value(cx, "q").unwrap_or_default();
     let kind = query_value(cx, "kind");
-    if let Some(kind) = kind.as_deref().filter(|kind| *kind == "note" || *kind == "board") {
+    if let Some(kind) = kind
+        .as_deref()
+        .filter(|kind| *kind == "note" || *kind == "board")
+    {
         let like = format!("%{}%", query.chars().take(80).collect::<String>());
         let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
             "SELECT id, title, kind FROM notes WHERE user_id=$1 AND kind=$2 AND title ILIKE $3
@@ -305,5 +308,9 @@ pub async fn delete_search(cx: &Cx) -> Result<SeeOther> {
         .bind(current(cx).id)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/search", Some("Saved search removed"), None)))
+    Ok(see_other(flash_url(
+        "/search",
+        Some("Saved search removed"),
+        None,
+    )))
 }

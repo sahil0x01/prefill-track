@@ -107,7 +107,10 @@ fn header_map(content_type: &str, filename: &str) -> HeaderMap {
 }
 
 #[route(POST "/(app)/media")]
-pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Json<serde_json::Value>)> {
+pub async fn upload(
+    cx: &Cx,
+    mut multipart: Multipart,
+) -> Result<(StatusCode, Json<serde_json::Value>)> {
     let user = current(cx);
     let max = config(cx).upload_max_bytes;
     let mut file_name = None;
@@ -118,7 +121,10 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
         let file = field.file_name().map(str::to_owned);
         if name.as_deref() == Some("purpose") {
             let value = field.text().await?;
-            if matches!(value.as_str(), "avatar" | "note" | "board" | "attachment" | "journal") {
+            if matches!(
+                value.as_str(),
+                "avatar" | "note" | "board" | "attachment" | "journal"
+            ) {
                 purpose = value;
             }
             continue;
@@ -129,7 +135,9 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
             if data.len() > max {
                 return Ok((
                     StatusCode::PAYLOAD_TOO_LARGE,
-                    Json(serde_json::json!({ "error": "That file is larger than the upload limit." })),
+                    Json(
+                        serde_json::json!({ "error": "That file is larger than the upload limit." }),
+                    ),
                 ));
             }
             bytes = data.to_vec();
@@ -152,7 +160,11 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
     let filename = safe_filename(file_name.as_deref());
     let id = Uuid::new_v4();
     let key = format!("{}/{}/{}", user.id, id, filename);
-    if let Err(error) = state(cx).storage.put(&key, content_type, bytes.clone()).await {
+    if let Err(error) = state(cx)
+        .storage
+        .put(&key, content_type, bytes.clone())
+        .await
+    {
         tracing::error!("upload failed: {error}");
         return Ok((
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -180,7 +192,16 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
             Json(serde_json::json!({ "error": format!("Could not record the file: {error}") })),
         ));
     }
-    log_activity(pool(cx), user.id, "media.upload", "Uploaded a file", &filename, Some("media"), Some(id)).await;
+    log_activity(
+        pool(cx),
+        user.id,
+        "media.upload",
+        "Uploaded a file",
+        &filename,
+        Some("media"),
+        Some(id),
+    )
+    .await;
     Ok((
         StatusCode::CREATED,
         Json(serde_json::json!({
@@ -196,12 +217,11 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
 #[route(GET "/(app)/media/{media_id}")]
 pub async fn serve(cx: &Cx) -> Result<(HeaderMap, Vec<u8>)> {
     let user = current(cx);
-    let item: Option<Media> =
-        sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
-            .bind(media_id(cx)?)
-            .bind(user.id)
-            .fetch_optional(pool(cx))
-            .await?;
+    let item: Option<Media> = sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
+        .bind(media_id(cx)?)
+        .bind(user.id)
+        .fetch_optional(pool(cx))
+        .await?;
     let Some(item) = item else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -217,14 +237,16 @@ pub async fn serve(cx: &Cx) -> Result<(HeaderMap, Vec<u8>)> {
 }
 
 #[route(POST "/(app)/media/{media_id}/delete")]
-pub async fn delete(cx: &Cx, _form: topcoat::router::content::Form<DeleteForm>) -> Result<SeeOther> {
+pub async fn delete(
+    cx: &Cx,
+    _form: topcoat::router::content::Form<DeleteForm>,
+) -> Result<SeeOther> {
     let user = current(cx);
-    let item: Option<Media> =
-        sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
-            .bind(media_id(cx)?)
-            .bind(user.id)
-            .fetch_optional(pool(cx))
-            .await?;
+    let item: Option<Media> = sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
+        .bind(media_id(cx)?)
+        .bind(user.id)
+        .fetch_optional(pool(cx))
+        .await?;
     if let Some(item) = item {
         state(cx).storage.delete(&item.object_key).await;
         sqlx::query("DELETE FROM media WHERE id=$1 AND user_id=$2")
@@ -241,22 +263,26 @@ pub async fn files(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
     let purpose_filter = query_value(cx, "purpose").unwrap_or_default();
-    let files: Vec<Media> = sqlx::query_as(
-        "SELECT * FROM media WHERE user_id=$1 ORDER BY created_at DESC LIMIT 400",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
+    let files: Vec<Media> =
+        sqlx::query_as("SELECT * FROM media WHERE user_id=$1 ORDER BY created_at DESC LIMIT 400")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
     let visible: Vec<Media> = files
         .iter()
         .filter(|item| purpose_filter.is_empty() || item.purpose == purpose_filter)
         .cloned()
         .collect();
     let total_bytes: i64 = files.iter().map(|item| item.size_bytes).sum();
-    let images = files.iter().filter(|item| item.content_type.starts_with("image/")).count();
+    let images = files
+        .iter()
+        .filter(|item| item.content_type.starts_with("image/"))
+        .count();
     let documents = files
         .iter()
-        .filter(|item| !item.content_type.starts_with("image/") && !item.content_type.starts_with("video/"))
+        .filter(|item| {
+            !item.content_type.starts_with("image/") && !item.content_type.starts_with("video/")
+        })
         .count();
     let max_mb = config(cx).upload_max_bytes / (1024 * 1024);
 

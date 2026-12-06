@@ -26,12 +26,11 @@ pub struct NoteIndex {
 
 impl NoteIndex {
     pub async fn load(pool: &PgPool, user_id: Uuid) -> Result<Self, sqlx::Error> {
-        let rows: Vec<(Uuid, String, Vec<String>, String, Option<serde_json::Value>)> = sqlx::query_as(
-            "SELECT id, title, aliases, kind, board FROM notes WHERE user_id = $1",
-        )
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
+        let rows: Vec<(Uuid, String, Vec<String>, String, Option<serde_json::Value>)> =
+            sqlx::query_as("SELECT id, title, aliases, kind, board FROM notes WHERE user_id = $1")
+                .bind(user_id)
+                .fetch_all(pool)
+                .await?;
         let mut by_name = HashMap::new();
         for (id, title, aliases, kind, board) in rows {
             let item = NoteIndexItem {
@@ -144,11 +143,7 @@ pub fn render_with_index(markdown: &str, index: &NoteIndex) -> RenderedMarkdown 
     rendered
 }
 
-fn render_fragment(
-    markdown: &str,
-    index: &NoteIndex,
-    rendered: &mut RenderedMarkdown,
-) -> String {
+fn render_fragment(markdown: &str, index: &NoteIndex, rendered: &mut RenderedMarkdown) -> String {
     let transformed = transform_inline(markdown, index, rendered);
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TASKLISTS);
@@ -282,11 +277,7 @@ fn transform_inline(line: &str, index: &NoteIndex, rendered: &mut RenderedMarkdo
     result
 }
 
-fn replace_wikilinks(
-    text: &str,
-    index: &NoteIndex,
-    rendered: &mut RenderedMarkdown,
-) -> String {
+fn replace_wikilinks(text: &str, index: &NoteIndex, rendered: &mut RenderedMarkdown) -> String {
     let mut output = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find("[[") {
@@ -298,7 +289,8 @@ fn replace_wikilinks(
             let raw_target = parts.next().unwrap_or(target).trim();
             let label = parts.next().map(str::trim).filter(|v| !v.is_empty());
             let (name, _target_label, _heading) = split_target(raw_target);
-            let display = label.unwrap_or_else(|| raw_target.split('#').next().unwrap_or(raw_target));
+            let display =
+                label.unwrap_or_else(|| raw_target.split('#').next().unwrap_or(raw_target));
             if let Some(item) = index.get(&name) {
                 rendered.linked_note_ids.push(item.id);
                 let href = format!("/notes/{}", item.id);
@@ -309,10 +301,7 @@ fn replace_wikilinks(
                     html_escape::encode_text(display)
                 ));
             } else {
-                let href = format!(
-                    "/search?q={}",
-                    urlencoding::encode(name.trim()).to_string()
-                );
+                let href = format!("/search?q={}", urlencoding::encode(name.trim()).to_string());
                 output.push_str(&format!(
                     "<a class=\"wikilink missing\" data-wikilink=\"{}\" href=\"{}\">{}</a>",
                     html_escape::encode_double_quoted_attribute(name.trim()),
@@ -333,12 +322,10 @@ fn replace_wikilinks(
 fn replace_math(text: &str) -> String {
     static DISPLAY_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static INLINE_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let display = DISPLAY_RE.get_or_init(|| {
-        regex::Regex::new(r"\$\$([^$]+)\$\$").expect("display math regex")
-    });
-    let inline = INLINE_RE.get_or_init(|| {
-        regex::Regex::new(r"(^|[^\\])\$([^$\n]+?)\$").expect("inline math regex")
-    });
+    let display = DISPLAY_RE
+        .get_or_init(|| regex::Regex::new(r"\$\$([^$]+)\$\$").expect("display math regex"));
+    let inline = INLINE_RE
+        .get_or_init(|| regex::Regex::new(r"(^|[^\\])\$([^$\n]+?)\$").expect("inline math regex"));
     let text = display.replace_all(text, |caps: &regex::Captures<'_>| {
         let latex = caps[1].trim();
         format!(
@@ -362,9 +349,8 @@ fn replace_math(text: &str) -> String {
 
 fn add_heading_ids(html: &str) -> String {
     static HEADING_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let regex = HEADING_RE.get_or_init(|| {
-        regex::Regex::new(r"(?s)<h([1-6])>(.*?)</h[1-6]>").expect("heading regex")
-    });
+    let regex = HEADING_RE
+        .get_or_init(|| regex::Regex::new(r"(?s)<h([1-6])>(.*?)</h[1-6]>").expect("heading regex"));
     regex
         .replace_all(html, |caps: &regex::Captures<'_>| {
             let level = &caps[1];
@@ -395,15 +381,47 @@ pub fn sanitize_html(html: &str) -> String {
     let mut builder = ammonia::Builder::default();
     builder
         .add_tags([
-            "aside", "div", "span", "img", "figure", "figcaption", "input", "table", "thead",
-            "tbody", "tr", "th", "td", "details", "summary", "mark", "del", "ins", "kbd", "sup",
-            "sub", "video", "audio", "source", "colgroup", "col", "dl", "dt", "dd",
+            "aside",
+            "div",
+            "span",
+            "img",
+            "figure",
+            "figcaption",
+            "input",
+            "table",
+            "thead",
+            "tbody",
+            "tr",
+            "th",
+            "td",
+            "details",
+            "summary",
+            "mark",
+            "del",
+            "ins",
+            "kbd",
+            "sup",
+            "sub",
+            "video",
+            "audio",
+            "source",
+            "colgroup",
+            "col",
+            "dl",
+            "dt",
+            "dd",
         ])
         .add_generic_attributes(["class", "id"])
         .add_tag_attributes("a", ["href", "title", "data-wikilink", "target"])
         .add_tag_attributes("img", ["src", "alt", "title", "width", "height", "loading"])
-        .add_tag_attributes("span", ["data-math", "data-math-display", "data-board-preview"])
-        .add_tag_attributes("div", ["data-board-id", "data-board-title", "data-board-preview"])
+        .add_tag_attributes(
+            "span",
+            ["data-math", "data-math-display", "data-board-preview"],
+        )
+        .add_tag_attributes(
+            "div",
+            ["data-board-id", "data-board-title", "data-board-preview"],
+        )
         .add_tag_attributes("aside", ["data-callout"])
         .add_tag_attributes(
             "input",
@@ -467,7 +485,6 @@ mod tests {
             NoteIndexItem {
                 id,
                 title: title.into(),
-                aliases: vec![],
                 kind: "note".into(),
                 board: None,
             },

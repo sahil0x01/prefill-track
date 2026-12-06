@@ -354,8 +354,16 @@ mod tests {
     #[test]
     fn properties_keep_simple_types() {
         let properties = properties_from_fields(
-            &[Some("pages".into()), Some("done".into()), Some("owner".into())],
-            &[Some("320".into()), Some("true".into()), Some("Sahil".into())],
+            &[
+                Some("pages".into()),
+                Some("done".into()),
+                Some("owner".into()),
+            ],
+            &[
+                Some("320".into()),
+                Some("true".into()),
+                Some("Sahil".into()),
+            ],
             &[],
         );
         assert_eq!(properties["pages"], 320);

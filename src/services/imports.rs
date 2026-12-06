@@ -5,11 +5,9 @@ use chrono::{DateTime, NaiveDate, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::{
-    services::{
-        journal::{NewEntry, create_entry, default_journal},
-        notes::create_note,
-    },
+use crate::services::{
+    journal::{NewEntry, create_entry, default_journal},
+    notes::create_note,
 };
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -95,7 +93,9 @@ pub async fn import_obsidian(
             return Err(ImportError::BadFile);
         }
         let mut text = String::new();
-        entry.read_to_string(&mut text).map_err(|_| ImportError::BadFile)?;
+        entry
+            .read_to_string(&mut text)
+            .map_err(|_| ImportError::BadFile)?;
         entries.push((name, text));
     }
     let mut report = ImportReport::default();
@@ -118,7 +118,10 @@ pub async fn import_obsidian(
             let mut current = String::new();
             let mut parent: Option<Uuid> = None;
             let mut id = None;
-            for segment in folder.split('/').filter(|segment| !segment.is_empty() && !segment.starts_with('.')) {
+            for segment in folder
+                .split('/')
+                .filter(|segment| !segment.is_empty() && !segment.starts_with('.'))
+            {
                 if !current.is_empty() {
                     current.push('/');
                 }
@@ -189,7 +192,9 @@ pub async fn import_obsidian(
                 .fetch_optional(pool)
                 .await?;
         if let Some(markdown) = markdown {
-            crate::services::notes::save_markdown(pool, user_id, note_id, &markdown).await.ok();
+            crate::services::notes::save_markdown(pool, user_id, note_id, &markdown)
+                .await
+                .ok();
         }
     }
     Ok(report)
@@ -250,7 +255,11 @@ pub async fn import_tasks_csv(
     };
     for record in reader.records().take(5000) {
         let record = record?;
-        let Some(title) = record.get(title_idx).map(str::trim).filter(|title| !title.is_empty()) else {
+        let Some(title) = record
+            .get(title_idx)
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+        else {
             report.skipped += 1;
             continue;
         };
@@ -277,7 +286,9 @@ pub async fn import_tasks_csv(
         };
         let due = due_idx
             .and_then(|index| record.get(index))
-            .and_then(|value| NaiveDate::parse_from_str(value.trim().get(..10).unwrap_or(""), "%Y-%m-%d").ok());
+            .and_then(|value| {
+                NaiveDate::parse_from_str(value.trim().get(..10).unwrap_or(""), "%Y-%m-%d").ok()
+            });
         let priority = priority_idx
             .and_then(|index| record.get(index))
             .map(|value| value.trim().to_lowercase())
@@ -349,7 +360,11 @@ pub async fn import_storygraph(
     let mut report = ImportReport::default();
     for record in reader.records().take(5000) {
         let record = record?;
-        let Some(title) = record.get(title_idx).map(str::trim).filter(|title| !title.is_empty()) else {
+        let Some(title) = record
+            .get(title_idx)
+            .map(str::trim)
+            .filter(|title| !title.is_empty())
+        else {
             report.skipped += 1;
             continue;
         };
@@ -374,7 +389,10 @@ pub async fn import_storygraph(
             .and_then(|index| record.get(index))
             .unwrap_or("")
             .to_lowercase();
-        let status = if status.contains("read") && !status.contains("currently") && !status.contains("to-") {
+        let status = if status.contains("read")
+            && !status.contains("currently")
+            && !status.contains("to-")
+        {
             "done"
         } else if status.contains("currently") || status.contains("reading") {
             "reading"
@@ -398,7 +416,9 @@ pub async fn import_storygraph(
             .collect::<String>();
         let finished = finished_idx
             .and_then(|index| record.get(index))
-            .and_then(|value| NaiveDate::parse_from_str(value.trim().get(..10).unwrap_or(""), "%Y-%m-%d").ok());
+            .and_then(|value| {
+                NaiveDate::parse_from_str(value.trim().get(..10).unwrap_or(""), "%Y-%m-%d").ok()
+            });
         sqlx::query(
             "INSERT INTO books (user_id, title, author, status, total_pages, rating, review, finished_on, started_on)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,CASE WHEN $4='reading' THEN CURRENT_DATE ELSE NULL END)",
@@ -426,14 +446,16 @@ pub async fn import_dayone(
 ) -> Result<ImportReport, ImportError> {
     let mut json_bytes = bytes.to_vec();
     if bytes.starts_with(b"PK") {
-        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| ImportError::BadFile)?;
+        let mut archive =
+            zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| ImportError::BadFile)?;
         let mut found = None;
         for index in 0..archive.len().min(50) {
             let name = archive.by_index(index)?.name().to_lowercase();
             if name.ends_with(".json") {
                 let mut file = archive.by_index(index)?;
                 let mut data = Vec::new();
-                file.read_to_end(&mut data).map_err(|_| ImportError::BadFile)?;
+                file.read_to_end(&mut data)
+                    .map_err(|_| ImportError::BadFile)?;
                 if data.len() < 80 * 1024 * 1024 {
                     found = Some(data);
                     break;

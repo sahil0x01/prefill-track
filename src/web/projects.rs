@@ -17,8 +17,8 @@ use crate::{
     models::{Area, Project, ProjectSection},
     state::pool,
     views::{
-        common::{fmt_day, flash_url, progress, today_for},
-        widgets::{task_row, TaskDisplay},
+        common::{flash_url, fmt_day, progress, today_for},
+        widgets::{TaskDisplay, task_row},
     },
     web::{quick_add::safe_return, tasks::TASK_SELECT},
 };
@@ -91,9 +91,8 @@ fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
 
 fn allowed_color(value: Option<&str>) -> String {
     match value.unwrap_or("") {
-        "dot-blue" | "dot-purple" | "dot-cyan" | "dot-pink" | "dot-amber" | "dot-green" | "dot-red" => {
-            value.unwrap_or("dot-cyan").to_owned()
-        }
+        "dot-blue" | "dot-purple" | "dot-cyan" | "dot-pink" | "dot-amber" | "dot-green"
+        | "dot-red" => value.unwrap_or("dot-cyan").to_owned(),
         _ => "dot-cyan".to_owned(),
     }
 }
@@ -326,9 +325,17 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     let user = current(cx);
     let name = form.name.trim();
     if name.is_empty() {
-        return Ok(see_other(flash_url("/projects?new=1", None, Some("Give the project a name."))));
+        return Ok(see_other(flash_url(
+            "/projects?new=1",
+            None,
+            Some("Give the project a name."),
+        )));
     }
-    let view = if form.default_view.as_deref() == Some("board") { "board" } else { "list" };
+    let view = if form.default_view.as_deref() == Some("board") {
+        "board"
+    } else {
+        "list"
+    };
     let created_id: Uuid = sqlx::query_scalar(
         "INSERT INTO projects (user_id, area_id, name, description, default_view, color)
          VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
@@ -336,12 +343,27 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     .bind(user.id)
     .bind(parse_uuid(form.area_id.as_deref()))
     .bind(name.chars().take(160).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(view)
     .bind(allowed_color(form.color.as_deref()))
     .fetch_one(pool)
     .await?;
-    log_activity(pool, user.id, "project.create", "Created a project", name, Some("project"), Some(created_id)).await;
+    log_activity(
+        pool,
+        user.id,
+        "project.create",
+        "Created a project",
+        name,
+        Some("project"),
+        Some(created_id),
+    )
+    .await;
     let target = safe_return(form.redirect.as_deref(), &format!("/projects/{created_id}"));
     Ok(see_other(flash_url(&target, Some("Project created"), None)))
 }
@@ -353,7 +375,11 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
         Some("completed") => "completed",
         _ => "active",
     };
-    let view = if form.default_view.as_deref() == Some("board") { "board" } else { "list" };
+    let view = if form.default_view.as_deref() == Some("board") {
+        "board"
+    } else {
+        "list"
+    };
     let result = sqlx::query(
         "UPDATE projects SET name=$3, description=$4, area_id=$5, status=$6, default_view=$7,
             color=$8, updated_at=now() WHERE id=$1 AND user_id=$2",
@@ -361,7 +387,13 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
     .bind(project_id(cx)?)
     .bind(current(cx).id)
     .bind(form.name.trim().chars().take(160).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(parse_uuid(form.area_id.as_deref()))
     .bind(status)
     .bind(view)
@@ -369,7 +401,11 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
     .execute(pool(cx))
     .await?;
     if result.rows_affected() == 0 {
-        return Ok(see_other(flash_url("/projects", None, Some("Project not found."))));
+        return Ok(see_other(flash_url(
+            "/projects",
+            None,
+            Some("Project not found."),
+        )));
     }
     Ok(see_other(flash_url(
         &format!("/projects/{}", project_id(cx)?),

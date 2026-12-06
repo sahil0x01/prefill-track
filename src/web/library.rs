@@ -88,10 +88,11 @@ fn status_label(value: &str) -> &'static str {
 pub async fn library(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let books: Vec<Book> = sqlx::query_as("SELECT * FROM books WHERE user_id = $1 ORDER BY updated_at DESC")
-        .bind(user.id)
-        .fetch_all(pool)
-        .await?;
+    let books: Vec<Book> =
+        sqlx::query_as("SELECT * FROM books WHERE user_id = $1 ORDER BY updated_at DESC")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
     let latest: Vec<(Uuid, i32)> = sqlx::query_as(
         "SELECT DISTINCT ON (book_id) book_id, page FROM book_progress
          WHERE user_id = $1 ORDER BY book_id, logged_on DESC, created_at DESC",
@@ -100,12 +101,20 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
     .fetch_all(pool)
     .await?;
     let pages: std::collections::HashMap<Uuid, i32> = latest.into_iter().collect();
-    let reading: Vec<Book> = books.iter().filter(|book| book.status == "reading").cloned().collect();
+    let reading: Vec<Book> = books
+        .iter()
+        .filter(|book| book.status == "reading")
+        .cloned()
+        .collect();
     let this_year = today_for(user).year();
     let finished_this_year = books
         .iter()
         .filter(|book| book.status == "done")
-        .filter(|book| book.finished_on.map(|date| date.year() == this_year).unwrap_or(false))
+        .filter(|book| {
+            book.finished_on
+                .map(|date| date.year() == this_year)
+                .unwrap_or(false)
+        })
         .count();
     let pages_week: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(GREATEST(delta, 0)), 0) FROM book_progress
@@ -122,7 +131,12 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
     let create = crate::views::common::query_value(cx, "new").is_some();
     let visible: Vec<Book> = books
         .iter()
-        .filter(|book| filter.as_deref().map(|value| book.status == value).unwrap_or(true))
+        .filter(|book| {
+            filter
+                .as_deref()
+                .map(|value| book.status == value)
+                .unwrap_or(true)
+        })
         .cloned()
         .collect();
 
@@ -275,7 +289,11 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
 pub async fn create_book(cx: &Cx, Form(form): Form<BookForm>) -> Result<SeeOther> {
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/library?new=1", None, Some("A title is required."))));
+        return Ok(see_other(flash_url(
+            "/library?new=1",
+            None,
+            Some("A title is required."),
+        )));
     }
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO books (user_id, title, author, publisher, total_pages, status, started_on)
@@ -289,8 +307,18 @@ pub async fn create_book(cx: &Cx, Form(form): Form<BookForm>) -> Result<SeeOther
     .bind(status(form.status.as_deref()))
     .fetch_one(pool(cx))
     .await?;
-    log_activity(pool(cx), current(cx).id, "book.create", "Added a book", title, Some("book"), Some(id)).await;
-    let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/books/{id}"));
+    log_activity(
+        pool(cx),
+        current(cx).id,
+        "book.create",
+        "Added a book",
+        title,
+        Some("book"),
+        Some(id),
+    )
+    .await;
+    let target =
+        crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/books/{id}"));
     Ok(see_other(flash_url(&target, Some("Book added"), None)))
 }
 
@@ -530,7 +558,11 @@ pub async fn log_progress(cx: &Cx, Form(form): Form<ProgressForm>) -> Result<See
         .fetch_optional(pool)
         .await?;
     let Some(record) = book else {
-        return Ok(see_other(flash_url("/library", None, Some("Book not found."))));
+        return Ok(see_other(flash_url(
+            "/library",
+            None,
+            Some("Book not found."),
+        )));
     };
     let page = form.page.max(0);
     let previous: Option<i32> = sqlx::query_scalar(
@@ -568,7 +600,13 @@ pub async fn log_progress(cx: &Cx, Form(form): Form<ProgressForm>) -> Result<See
         .bind(today)
         .bind(page)
         .bind(delta)
-        .bind(form.note.unwrap_or_default().chars().take(500).collect::<String>())
+        .bind(
+            form.note
+                .unwrap_or_default()
+                .chars()
+                .take(500)
+                .collect::<String>(),
+        )
         .execute(pool)
         .await?;
     }
@@ -584,10 +622,26 @@ pub async fn log_progress(cx: &Cx, Form(form): Form<ProgressForm>) -> Result<See
     .bind(finished)
     .execute(pool)
     .await?;
-    log_activity(pool, user.id, "book.progress", "Logged reading", &record.title, Some("book"), Some(record.id)).await;
+    log_activity(
+        pool,
+        user.id,
+        "book.progress",
+        "Logged reading",
+        &record.title,
+        Some("book"),
+        Some(record.id),
+    )
+    .await;
     Ok(see_other(flash_url(
-        &crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/books/{}", record.id)),
-        Some(if finished { "Book finished" } else { "Page logged" }),
+        &crate::web::quick_add::safe_return(
+            form.redirect.as_deref(),
+            &format!("/books/{}", record.id),
+        ),
+        Some(if finished {
+            "Book finished"
+        } else {
+            "Page logged"
+        }),
         None,
     )))
 }
@@ -602,7 +656,11 @@ pub async fn book_note(cx: &Cx) -> Result<SeeOther> {
         .fetch_optional(pool)
         .await?;
     let Some(record) = book else {
-        return Ok(see_other(flash_url("/library", None, Some("Book not found."))));
+        return Ok(see_other(flash_url(
+            "/library",
+            None,
+            Some("Book not found."),
+        )));
     };
     let title = format!("{} — reading notes", record.title);
     match create_note(pool, user.id, &title, "note", None, "", None).await {

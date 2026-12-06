@@ -156,7 +156,9 @@ pub async fn throttle_lock(pool: &PgPool, key: &str) -> Result<Option<DateTime<U
             .bind(key)
             .fetch_optional(pool)
             .await?;
-    Ok(row.and_then(|(locked,)| locked).filter(|locked| *locked > Utc::now()))
+    Ok(row
+        .and_then(|(locked,)| locked)
+        .filter(|locked| *locked > Utc::now()))
 }
 
 pub async fn record_failure(pool: &PgPool, key: &str) -> Result<()> {
@@ -268,12 +270,10 @@ pub async fn create_user(
     .bind(user.id)
     .fetch_one(&mut *tx)
     .await?;
-    sqlx::query(
-        "INSERT INTO folders (user_id, name, sort_order) VALUES ($1, 'Templates', 2)",
-    )
-    .bind(user.id)
-    .execute(&mut *tx)
-    .await?;
+    sqlx::query("INSERT INTO folders (user_id, name, sort_order) VALUES ($1, 'Templates', 2)")
+        .bind(user.id)
+        .execute(&mut *tx)
+        .await?;
     let personal: Uuid =
         sqlx::query_scalar("SELECT id FROM journals WHERE user_id = $1 AND name = 'Personal'")
             .bind(user.id)
@@ -391,10 +391,7 @@ pub async fn require_login(cx: &Cx, body: Body, next: Next<'_>) -> Result<Respon
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("");
             let _ = user_agent;
-            let login = format!(
-                "/login?next={}",
-                urlencoding::encode(target).to_string()
-            );
+            let login = format!("/login?next={}", urlencoding::encode(target).to_string());
             Ok(see_other(login).into_response(cx)?)
         }
     }

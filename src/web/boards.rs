@@ -135,11 +135,24 @@ pub async fn boards(cx: &Cx) -> Result<impl View> {
 pub async fn create_board(cx: &Cx, Form(form): Form<BoardForm>) -> Result<SeeOther> {
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/boards?new=1", None, Some("Name the board."))));
+        return Ok(see_other(flash_url(
+            "/boards?new=1",
+            None,
+            Some("Name the board."),
+        )));
     }
     match create_note(pool(cx), current(cx).id, title, "board", None, "", None).await {
         Ok(note) => {
-            log_activity(pool(cx), current(cx).id, "board.create", "Created a whiteboard", &note.title, Some("board"), Some(note.id)).await;
+            log_activity(
+                pool(cx),
+                current(cx).id,
+                "board.create",
+                "Created a whiteboard",
+                &note.title,
+                Some("board"),
+                Some(note.id),
+            )
+            .await;
             let target = crate::web::quick_add::safe_return(
                 form.redirect.as_deref(),
                 &format!("/boards/{}", note.id),
@@ -186,13 +199,12 @@ pub async fn board_page(cx: &Cx) -> Result<impl View> {
         .collect();
     let mut linked: Vec<(Uuid, String)> = Vec::new();
     for (id, _) in linked_notes {
-        if let Some(title) = sqlx::query_scalar::<_, String>(
-            "SELECT title FROM notes WHERE id=$1 AND user_id=$2",
-        )
-        .bind(id)
-        .bind(user.id)
-        .fetch_optional(pool)
-        .await?
+        if let Some(title) =
+            sqlx::query_scalar::<_, String>("SELECT title FROM notes WHERE id=$1 AND user_id=$2")
+                .bind(id)
+                .bind(user.id)
+                .fetch_optional(pool)
+                .await?
         {
             linked.push((id, title));
         }
@@ -253,7 +265,10 @@ pub async fn get_board(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
     .fetch_optional(pool)
     .await?;
     let Some((title, board)) = record else {
-        return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Board not found." }))));
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Board not found." })),
+        ));
     };
     Ok((
         StatusCode::OK,
@@ -265,12 +280,18 @@ pub async fn get_board(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
 }
 
 #[route(PUT "/(app)/api/boards/{board_id}")]
-pub async fn save_board(cx: &Cx, Json(payload): Json<BoardPayload>) -> Result<(StatusCode, Json<Value>)> {
+pub async fn save_board(
+    cx: &Cx,
+    Json(payload): Json<BoardPayload>,
+) -> Result<(StatusCode, Json<Value>)> {
     let board = validate_board(payload.board);
     let note = match save_board_note(pool(cx), current(cx).id, *board_id(cx)?, board).await {
         Ok(note) => note,
         Err(sqlx::Error::RowNotFound) => {
-            return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Board not found." }))));
+            return Ok((
+                StatusCode::NOT_FOUND,
+                Json(json!({ "error": "Board not found." })),
+            ));
         }
         Err(error) => return Err(error.into()),
     };
@@ -283,7 +304,9 @@ pub async fn save_board(cx: &Cx, Json(payload): Json<BoardPayload>) -> Result<(S
         .unwrap_or(0);
     Ok((
         StatusCode::OK,
-        Json(json!({ "ok": true, "objects": objects, "saved_at": chrono::Utc::now().to_rfc3339() })),
+        Json(
+            json!({ "ok": true, "objects": objects, "saved_at": chrono::Utc::now().to_rfc3339() }),
+        ),
     ))
 }
 

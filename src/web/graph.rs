@@ -30,12 +30,11 @@ async fn build_graph(
     pool: &sqlx::PgPool,
     user_id: Uuid,
 ) -> Result<(Vec<GraphNode>, Vec<GraphEdge>), sqlx::Error> {
-    let notes: Vec<(Uuid, String, String)> = sqlx::query_as(
-        "SELECT id, title, kind FROM notes WHERE user_id=$1 ORDER BY lower(title)",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
+    let notes: Vec<(Uuid, String, String)> =
+        sqlx::query_as("SELECT id, title, kind FROM notes WHERE user_id=$1 ORDER BY lower(title)")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
     let links: Vec<(Uuid, Uuid)> = sqlx::query_as(
         "SELECT l.source_note_id, l.target_note_id FROM note_links l
          JOIN notes s ON s.id=l.source_note_id JOIN notes t ON t.id=l.target_note_id
@@ -100,11 +99,7 @@ async fn build_graph(
     for (id, date, mood) in &journals {
         nodes.push(GraphNode {
             id: format!("journal:{id}"),
-            title: format!(
-                "Journal · {} {}",
-                date.format("%b"),
-                date.format("%-d")
-            ),
+            title: format!("Journal · {} {}", date.format("%b"), date.format("%-d")),
             kind: "journal".to_owned(),
             links: 0,
             href: format!("/journal/{id}"),
@@ -119,7 +114,10 @@ pub async fn graph_page(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
     let (nodes, edges) = build_graph(pool, user.id).await?;
-    let notes = nodes.iter().filter(|node| node.kind != "journal" && node.kind != "book").count();
+    let notes = nodes
+        .iter()
+        .filter(|node| node.kind != "journal" && node.kind != "book")
+        .count();
     let boards = nodes.iter().filter(|node| node.kind == "board").count();
     let journals = nodes.iter().filter(|node| node.kind == "journal").count();
     let books = nodes.iter().filter(|node| node.kind == "book").count();

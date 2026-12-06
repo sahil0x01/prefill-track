@@ -14,7 +14,7 @@ pub mod projects;
 pub mod quick_add;
 pub mod review;
 pub mod search;
+pub mod security;
 pub mod settings;
 pub mod tasks;
 pub mod today;
-pub mod security;

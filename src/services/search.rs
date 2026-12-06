@@ -90,7 +90,11 @@ pub async fn search(
     .await?;
     for (id, title, notes, project, completed) in tasks {
         let subtitle = if project.is_empty() {
-            if completed { "completed task".to_owned() } else { "task".to_owned() }
+            if completed {
+                "completed task".to_owned()
+            } else {
+                "task".to_owned()
+            }
         } else {
             format!("{} · task", truncate_chars(&notes, 80))
         };
@@ -194,7 +198,11 @@ pub async fn search(
     Ok(hits)
 }
 
-pub async fn recent(pool: &PgPool, user_id: Uuid, limit: i64) -> Result<Vec<SearchHit>, sqlx::Error> {
+pub async fn recent(
+    pool: &PgPool,
+    user_id: Uuid,
+    limit: i64,
+) -> Result<Vec<SearchHit>, sqlx::Error> {
     let rows: Vec<(Uuid, String, String, String)> = sqlx::query_as(
         "SELECT id, kind, title, COALESCE(substring(content_md, 1, 120), '') FROM notes
          WHERE user_id=$1 ORDER BY is_pinned DESC, updated_at DESC LIMIT $2",

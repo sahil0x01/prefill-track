@@ -37,15 +37,13 @@ pub enum JournalError {
 }
 
 pub fn prompt_for(date: NaiveDate) -> &'static str {
-    let index = ((i64::from(date.year()) * 400 + i64::from(date.ordinal())).unsigned_abs() as usize) % PROMPTS.len();
+    let index = ((i64::from(date.year()) * 400 + i64::from(date.ordinal())).unsigned_abs()
+        as usize)
+        % PROMPTS.len();
     PROMPTS[index]
 }
 
-pub fn encrypt_body(
-    key: &[u8; 32],
-    html: &str,
-    markdown: &str,
-) -> Result<Vec<u8>, JournalError> {
+pub fn encrypt_body(key: &[u8; 32], html: &str, markdown: &str) -> Result<Vec<u8>, JournalError> {
     let payload = serde_json::to_string(&JournalBody {
         html: html.to_owned(),
         markdown: markdown.to_owned(),
@@ -183,9 +181,7 @@ pub async fn find_entry(
     .bind(date)
     .fetch_optional(pool)
     .await?;
-    encrypted
-        .map(|entry| decrypt_entry(key, entry))
-        .transpose()
+    encrypted.map(|entry| decrypt_entry(key, entry)).transpose()
 }
 
 pub async fn save_entry(
@@ -255,10 +251,12 @@ pub async fn default_journal(pool: &PgPool, user_id: Uuid) -> Result<Option<Uuid
     if let Some(Some(id)) = journal {
         return Ok(Some(id));
     }
-    sqlx::query_scalar("SELECT id FROM journals WHERE user_id = $1 ORDER BY sort_order, name LIMIT 1")
-        .bind(user_id)
-        .fetch_optional(pool)
-        .await
+    sqlx::query_scalar(
+        "SELECT id FROM journals WHERE user_id = $1 ORDER BY sort_order, name LIMIT 1",
+    )
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await
 }
 
 pub async fn is_unlocked(
@@ -310,13 +308,20 @@ pub async fn unlock(
     Ok(())
 }
 
-pub async fn lock(pool: &PgPool, user_id: Uuid, journal_id: Uuid, session_id: Uuid) -> Result<(), sqlx::Error> {
-    sqlx::query("DELETE FROM journal_unlocks WHERE journal_id = $1 AND session_id = $2 AND user_id = $3")
-        .bind(journal_id)
-        .bind(session_id)
-        .bind(user_id)
-        .execute(pool)
-        .await?;
+pub async fn lock(
+    pool: &PgPool,
+    user_id: Uuid,
+    journal_id: Uuid,
+    session_id: Uuid,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "DELETE FROM journal_unlocks WHERE journal_id = $1 AND session_id = $2 AND user_id = $3",
+    )
+    .bind(journal_id)
+    .bind(session_id)
+    .bind(user_id)
+    .execute(pool)
+    .await?;
     Ok(())
 }
 

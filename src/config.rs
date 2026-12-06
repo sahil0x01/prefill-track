@@ -83,13 +83,10 @@ impl Config {
             name: "JOURNAL_ENCRYPTION_KEY",
             reason: "expected 64 hexadecimal characters (32 bytes)".into(),
         })?;
-        let journal_key: [u8; 32] =
-            key_bytes
-                .try_into()
-                .map_err(|_| ConfigError::Invalid {
-                    name: "JOURNAL_ENCRYPTION_KEY",
-                    reason: "expected exactly 32 bytes".into(),
-                })?;
+        let journal_key: [u8; 32] = key_bytes.try_into().map_err(|_| ConfigError::Invalid {
+            name: "JOURNAL_ENCRYPTION_KEY",
+            reason: "expected exactly 32 bytes".into(),
+        })?;
 
         let transport = match env::var("EMAIL_TRANSPORT").as_deref() {
             Ok("resend") => EmailTransport::Resend,
@@ -101,7 +98,9 @@ impl Config {
             return Err(ConfigError::Missing("RESEND_API_KEY"));
         }
 
-        let endpoint = env::var("R2_ENDPOINT").ok().filter(|value| !value.is_empty());
+        let endpoint = env::var("R2_ENDPOINT")
+            .ok()
+            .filter(|value| !value.is_empty());
         let region = env::var("R2_REGION").unwrap_or_else(|_| "auto".into());
         let bucket = env::var("R2_BUCKET").ok().filter(|v| !v.is_empty());
         let access_key_id = env::var("R2_ACCESS_KEY_ID").ok().filter(|v| !v.is_empty());

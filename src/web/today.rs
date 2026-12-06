@@ -14,12 +14,12 @@ use crate::{
     state::{config, pool},
     views::{
         common::{
-            fmt_day, local_now, progress, streak_for_dates, today_for, truncate_chars,
-            week_number, week_start_for,
+            fmt_day, local_now, progress, streak_for_dates, today_for, truncate_chars, week_number,
+            week_start_for,
         },
         widgets::{
-            BookDisplay, HabitDisplay, HeatCell, book_row, counts_by_local_day, habit_row,
-            heatmap, heatmap_cells, mood_buttons, task_row, TaskDisplay,
+            BookDisplay, HabitDisplay, HeatCell, TaskDisplay, book_row, counts_by_local_day,
+            habit_row, heatmap, heatmap_cells, mood_buttons, task_row,
         },
     },
     web::tasks::TASK_SELECT,
@@ -72,13 +72,12 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
     .bind(user.id)
     .fetch_all(pool)
     .await?;
-    let habit_logs: Vec<HabitLog> = sqlx::query_as(
-        "SELECT * FROM habit_logs WHERE user_id = $1 AND log_date >= $2",
-    )
-    .bind(user.id)
-    .bind(today - chrono::Duration::days(400))
-    .fetch_all(pool)
-    .await?;
+    let habit_logs: Vec<HabitLog> =
+        sqlx::query_as("SELECT * FROM habit_logs WHERE user_id = $1 AND log_date >= $2")
+            .bind(user.id)
+            .bind(today - chrono::Duration::days(400))
+            .fetch_all(pool)
+            .await?;
     let mut habit_display = Vec::new();
     for habit in habits {
         let logs: Vec<&HabitLog> = habit_logs
@@ -94,7 +93,10 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
             habit,
         });
     }
-    let habits_done = habit_display.iter().filter(|habit| habit.done_today).count();
+    let habits_done = habit_display
+        .iter()
+        .filter(|habit| habit.done_today)
+        .count();
     let habit_progress = progress(habits_done as i64, habit_display.len() as i64);
 
     let books: Vec<BookDisplay> = sqlx::query_as(

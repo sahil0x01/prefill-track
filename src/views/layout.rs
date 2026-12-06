@@ -5,10 +5,7 @@ use topcoat::{
     view::{View, component, view},
 };
 
-use crate::{
-    views::common::trusted,
-    views::shell,
-};
+use crate::{views::common::trusted, views::shell};
 
 pub(crate) fn document_head(title: &str) -> topcoat::view::Unescaped<String> {
     trusted(format!(

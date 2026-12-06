@@ -210,7 +210,10 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
             needle.is_empty()
                 || entry.title.to_lowercase().contains(&needle)
                 || entry.content_md.to_lowercase().contains(&needle)
-                || entry.tags.iter().any(|tag| tag.to_lowercase().contains(&needle))
+                || entry
+                    .tags
+                    .iter()
+                    .any(|tag| tag.to_lowercase().contains(&needle))
         })
         .cloned()
         .collect();
@@ -223,8 +226,14 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
     let mut tags: Vec<(String, i64)> = tag_counts.into_iter().collect();
     tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let now = Utc::now();
-    let boards = all_notes.iter().filter(|entry| entry.kind == "board").count();
-    let template_count = all_notes.iter().filter(|entry| entry.kind == "template").count();
+    let boards = all_notes
+        .iter()
+        .filter(|entry| entry.kind == "board")
+        .count();
+    let template_count = all_notes
+        .iter()
+        .filter(|entry| entry.kind == "template")
+        .count();
 
     Ok(view! {
         <div class="pf-content-grid">
@@ -403,7 +412,11 @@ pub async fn create(cx: &Cx, Form(form): Form<CreateNoteForm>) -> Result<SeeOthe
     let user = current(cx);
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/notes", None, Some("The note needs a title."))));
+        return Ok(see_other(flash_url(
+            "/notes",
+            None,
+            Some("The note needs a title."),
+        )));
     }
     let kind = match form.kind.as_deref() {
         Some("board") => "board",
@@ -422,13 +435,23 @@ pub async fn create(cx: &Cx, Form(form): Form<CreateNoteForm>) -> Result<SeeOthe
     .await
     {
         Ok(entry) => {
-            log_activity(pool, user.id, "note.create", "Created a note", &entry.title, Some(kind), Some(entry.id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "note.create",
+                "Created a note",
+                &entry.title,
+                Some(kind),
+                Some(entry.id),
+            )
+            .await;
             let destination = if kind == "board" {
                 format!("/boards/{}", entry.id)
             } else {
                 format!("/notes/{}", entry.id)
             };
-            let destination = crate::web::quick_add::safe_return(form.redirect.as_deref(), &destination);
+            let destination =
+                crate::web::quick_add::safe_return(form.redirect.as_deref(), &destination);
             Ok(see_other(destination))
         }
         Err(error) => Ok(see_other(flash_url(
@@ -743,7 +766,10 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
 }
 
 #[route(POST "/(app)/api/notes/{note_id}")]
-pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(StatusCode, Json<Value>)> {
+pub async fn save_api(
+    cx: &Cx,
+    Json(payload): Json<SavePayload>,
+) -> Result<(StatusCode, Json<Value>)> {
     let pool = pool(cx);
     let user = current(cx);
     let note: Option<Note> = sqlx::query_as("SELECT * FROM notes WHERE id=$1 AND user_id=$2")
@@ -770,10 +796,15 @@ pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(Stat
             return Ok((
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": "Could not save the note." })),
-            ))
+            ));
         }
     };
-    if let Some(title) = payload.title.as_deref().map(str::trim).filter(|title| !title.is_empty()) {
+    if let Some(title) = payload
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|title| !title.is_empty())
+    {
         if title != record.title {
             match rename_note(pool, user.id, &record, title, user.auto_update_links).await {
                 Ok(_) => {}
@@ -781,13 +812,13 @@ pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(Stat
                     return Ok((
                         StatusCode::CONFLICT,
                         Json(json!({ "error": "Another note already uses that title." })),
-                    ))
+                    ));
                 }
                 Err(_) => {
                     return Ok((
                         StatusCode::INTERNAL_SERVER_ERROR,
                         Json(json!({ "error": "Could not rename the note." })),
-                    ))
+                    ));
                 }
             }
         }
@@ -810,7 +841,10 @@ fn saved_html(markdown: &str) -> String {
 }
 
 #[route(POST "/(app)/api/notes/{note_id}/title")]
-pub async fn title_api(cx: &Cx, Json(payload): Json<TitlePayload>) -> Result<(StatusCode, Json<Value>)> {
+pub async fn title_api(
+    cx: &Cx,
+    Json(payload): Json<TitlePayload>,
+) -> Result<(StatusCode, Json<Value>)> {
     let pool = pool(cx);
     let user = current(cx);
     let note: Option<Note> = sqlx::query_as("SELECT * FROM notes WHERE id=$1 AND user_id=$2")
@@ -824,7 +858,15 @@ pub async fn title_api(cx: &Cx, Json(payload): Json<TitlePayload>) -> Result<(St
             Json(json!({ "error": "Note not found." })),
         ));
     };
-    match rename_note(pool, user.id, &record, &payload.title, user.auto_update_links).await {
+    match rename_note(
+        pool,
+        user.id,
+        &record,
+        &payload.title,
+        user.auto_update_links,
+    )
+    .await
+    {
         Ok(updated) => Ok((
             StatusCode::OK,
             Json(json!({ "ok": true, "title": updated.title })),
@@ -863,7 +905,9 @@ pub async fn save_meta(cx: &Cx, Form(form): Form<NoteMetaForm>) -> Result<SeeOth
         form.source_url
             .as_deref()
             .map(str::trim)
-            .filter(|value| value.is_empty() || value.starts_with("http://") || value.starts_with("https://"))
+            .filter(|value| {
+                value.is_empty() || value.starts_with("http://") || value.starts_with("https://")
+            })
             .filter(|value| !value.is_empty()),
     )
     .bind(form.is_pinned.as_deref() == Some("true"))
@@ -871,7 +915,11 @@ pub async fn save_meta(cx: &Cx, Form(form): Form<NoteMetaForm>) -> Result<SeeOth
     .execute(pool(cx))
     .await?;
     if result.rows_affected() == 0 {
-        return Ok(see_other(flash_url("/notes", None, Some("Note not found."))));
+        return Ok(see_other(flash_url(
+            "/notes",
+            None,
+            Some("Note not found."),
+        )));
     }
     Ok(see_other(flash_url(
         &format!("/notes/{}", note_id(cx)?),
@@ -890,12 +938,26 @@ pub async fn duplicate(cx: &Cx) -> Result<SeeOther> {
         .fetch_optional(pool)
         .await?;
     let Some(record) = note else {
-        return Ok(see_other(flash_url("/notes", None, Some("Note not found."))));
+        return Ok(see_other(flash_url(
+            "/notes",
+            None,
+            Some("Note not found."),
+        )));
     };
     let mut suffix = 2;
     loop {
         let title = format!("{} ({suffix})", record.title);
-        match create_note(pool, user.id, &title, &record.kind, record.folder_id, &record.content_md, record.daily_date).await {
+        match create_note(
+            pool,
+            user.id,
+            &title,
+            &record.kind,
+            record.folder_id,
+            &record.content_md,
+            record.daily_date,
+        )
+        .await
+        {
             Ok(copy) => {
                 sqlx::query("UPDATE notes SET tags=$3, aliases=$4, properties=$5 WHERE id=$1 AND user_id=$2")
                     .bind(copy.id)
@@ -910,11 +972,19 @@ pub async fn duplicate(cx: &Cx) -> Result<SeeOther> {
             Err(crate::services::notes::NoteError::DuplicateTitle) => {
                 suffix += 1;
                 if suffix > 50 {
-                    return Ok(see_other(flash_url("/notes", None, Some("Could not find a free title."))));
+                    return Ok(see_other(flash_url(
+                        "/notes",
+                        None,
+                        Some("Could not find a free title."),
+                    )));
                 }
             }
             Err(_) => {
-                return Ok(see_other(flash_url("/notes", None, Some("Could not duplicate the note."))));
+                return Ok(see_other(flash_url(
+                    "/notes",
+                    None,
+                    Some("Could not duplicate the note."),
+                )));
             }
         }
     }
@@ -930,10 +1000,24 @@ pub async fn save_as_template(cx: &Cx) -> Result<SeeOther> {
         .fetch_optional(pool)
         .await?;
     let Some(record) = note else {
-        return Ok(see_other(flash_url("/notes", None, Some("Note not found."))));
+        return Ok(see_other(flash_url(
+            "/notes",
+            None,
+            Some("Note not found."),
+        )));
     };
     let title = format!("{} template", record.title);
-    match create_note(pool, user.id, &title, "template", None, &record.content_md, None).await {
+    match create_note(
+        pool,
+        user.id,
+        &title,
+        "template",
+        None,
+        &record.content_md,
+        None,
+    )
+    .await
+    {
         Ok(template) => Ok(see_other(flash_url(
             &format!("/notes/{}", template.id),
             Some("Saved as a template"),
@@ -1078,25 +1162,42 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
 pub async fn use_template(cx: &Cx, Form(form): Form<UseTemplateForm>) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
-    let template: Option<Note> = sqlx::query_as(
-        "SELECT * FROM notes WHERE id=$1 AND user_id=$2 AND kind='template'",
-    )
-    .bind(template_id(cx)?)
-    .bind(user.id)
-    .fetch_optional(pool)
-    .await?;
+    let template: Option<Note> =
+        sqlx::query_as("SELECT * FROM notes WHERE id=$1 AND user_id=$2 AND kind='template'")
+            .bind(template_id(cx)?)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?;
     let Some(record) = template else {
-        return Ok(see_other(flash_url("/templates", None, Some("Template not found."))));
+        return Ok(see_other(flash_url(
+            "/templates",
+            None,
+            Some("Template not found."),
+        )));
     };
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/templates", None, Some("Name the new note."))));
+        return Ok(see_other(flash_url(
+            "/templates",
+            None,
+            Some("Name the new note."),
+        )));
     }
     let markdown = record
         .content_md
         .replace("{{date}}", &today_for(user).format("%Y-%m-%d").to_string())
         .replace("{{title}}", title);
-    match create_note(pool, user.id, title, "note", parse_uuid(form.folder_id.as_deref()), &markdown, None).await {
+    match create_note(
+        pool,
+        user.id,
+        title,
+        "note",
+        parse_uuid(form.folder_id.as_deref()),
+        &markdown,
+        None,
+    )
+    .await
+    {
         Ok(entry) => Ok(see_other(format!("/notes/{}", entry.id))),
         Err(_) => Ok(see_other(flash_url(
             "/templates",
@@ -1108,7 +1209,10 @@ pub async fn use_template(cx: &Cx, Form(form): Form<UseTemplateForm>) -> Result<
 
 #[route(GET "/(app)/daily")]
 pub async fn daily_today(cx: &Cx) -> Result<SeeOther> {
-    Ok(see_other(format!("/daily/{}", today_for(current(cx)).format("%Y-%m-%d"))))
+    Ok(see_other(format!(
+        "/daily/{}",
+        today_for(current(cx)).format("%Y-%m-%d")
+    )))
 }
 
 #[route(GET "/(app)/daily/{day}")]
@@ -1140,7 +1244,11 @@ pub async fn daily_on(cx: &Cx) -> Result<SeeOther> {
         .replace("{{title}}", &title);
     match create_note(pool, user.id, &title, "daily", None, &markdown, Some(date)).await {
         Ok(entry) => Ok(see_other(format!("/notes/{}", entry.id))),
-        Err(_) => Ok(see_other(flash_url("/notes", None, Some("Could not open the daily note.")))),
+        Err(_) => Ok(see_other(flash_url(
+            "/notes",
+            None,
+            Some("Could not open the daily note."),
+        ))),
     }
 }
 
@@ -1183,14 +1291,18 @@ pub async fn preview(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
         .fetch_optional(pool)
         .await?;
     let Some(record) = note else {
-        return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Note not found." }))));
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Note not found." })),
+        ));
     };
-    let backlinks: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM note_links WHERE target_note_id=$1 AND user_id=$2")
-            .bind(record.id)
-            .bind(user.id)
-            .fetch_one(pool)
-            .await?;
+    let backlinks: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM note_links WHERE target_note_id=$1 AND user_id=$2",
+    )
+    .bind(record.id)
+    .bind(user.id)
+    .fetch_one(pool)
+    .await?;
     let snippet = crate::views::common::strip_html(&record.content_html);
     Ok((
         StatusCode::OK,

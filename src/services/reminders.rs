@@ -75,12 +75,19 @@ async fn run_once(state: &AppState) -> Result<(), sqlx::Error> {
             continue;
         }
         let summary = if open_tasks > 0 {
-            format!("{open_tasks} open task{} waiting", if open_tasks == 1 { "" } else { "s" })
+            format!(
+                "{open_tasks} open task{} waiting",
+                if open_tasks == 1 { "" } else { "s" }
+            )
         } else {
             "the journal page is still blank today".to_owned()
         };
         let link = format!("{}/", state.config.base_url);
-        if let Err(error) = state.mailer.send_nudge(&email, &name, &summary, &link, today).await {
+        if let Err(error) = state
+            .mailer
+            .send_nudge(&email, &name, &summary, &link, today)
+            .await
+        {
             tracing::warn!("evening nudge failed for user {user_id}: {error}");
         }
     }

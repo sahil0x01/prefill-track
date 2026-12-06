@@ -1,10 +1,7 @@
 use topcoat::{
     Result,
     context::Cx,
-    router::{
-        Body, HeaderName, HeaderValue, Next, header, layer,
-        response::Response,
-    },
+    router::{Body, HeaderName, HeaderValue, Next, header, layer, response::Response},
 };
 
 use crate::state::config;
@@ -14,7 +11,10 @@ pub async fn security_headers(cx: &Cx, body: Body, next: Next<'_>) -> Result<Res
     let mut response = match next.run(cx, body).await {
         Ok(response) => response,
         Err(error) => {
-            tracing::error!("request failed on {}: {error:?}", topcoat::router::request::uri(cx).path());
+            tracing::error!(
+                "request failed on {}: {error:?}",
+                topcoat::router::request::uri(cx).path()
+            );
             return Err(error);
         }
     };
@@ -23,10 +23,7 @@ pub async fn security_headers(cx: &Cx, body: Body, next: Next<'_>) -> Result<Res
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(
-        header::X_FRAME_OPTIONS,
-        HeaderValue::from_static("DENY"),
-    );
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("strict-origin-when-cross-origin"),

@@ -251,5 +251,9 @@ pub async fn hide(cx: &Cx, Form(_form): Form<HideForm>) -> Result<SeeOther> {
         .bind(current(cx).id)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/activity", Some("Activity updated"), None)))
+    Ok(see_other(flash_url(
+        "/activity",
+        Some("Activity updated"),
+        None,
+    )))
 }

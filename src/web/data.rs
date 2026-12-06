@@ -2,10 +2,10 @@ use topcoat::{
     Result,
     context::Cx,
     router::{
-        HeaderMap, HeaderValue, header,
+        HeaderMap, HeaderValue,
         content::multipart::Multipart,
         error::{SeeOther, see_other},
-        path_param, route,
+        header, path_param, route,
     },
 };
 use uuid::Uuid;
@@ -58,12 +58,21 @@ pub async fn export_all_route(cx: &Cx) -> Result<(HeaderMap, Vec<u8>)> {
         .bind(user.id)
         .execute(pool(cx))
         .await?;
-    log_activity(pool(cx), user.id, "data.export", "Exported a full backup", &format!("{} bytes", bytes.len()), Some("settings"), None).await;
-    let filename = format!("prefill-backup-{}.zip", fmt_day_year(chrono::Utc::now().date_naive()).replace(' ', "-"));
-    Ok((
-        attachment_headers(&filename, "application/zip"),
-        bytes,
-    ))
+    log_activity(
+        pool(cx),
+        user.id,
+        "data.export",
+        "Exported a full backup",
+        &format!("{} bytes", bytes.len()),
+        Some("settings"),
+        None,
+    )
+    .await;
+    let filename = format!(
+        "prefill-backup-{}.zip",
+        fmt_day_year(chrono::Utc::now().date_naive()).replace(' ', "-")
+    );
+    Ok((attachment_headers(&filename, "application/zip"), bytes))
 }
 
 #[route(GET "/(app)/export/json")]
@@ -143,7 +152,9 @@ pub async fn import_route(cx: &Cx, mut multipart: Multipart) -> Result<SeeOther>
     let result: std::result::Result<ImportReport, crate::services::imports::ImportError> =
         match kind.as_str() {
             "obsidian" => import_obsidian(pool(cx), user.id, &bytes).await,
-            "todoist" | "ticktick" => import_tasks_csv(pool(cx), user.id, &bytes, "Todoist / TickTick").await,
+            "todoist" | "ticktick" => {
+                import_tasks_csv(pool(cx), user.id, &bytes, "Todoist / TickTick").await
+            }
             "storygraph" => import_storygraph(pool(cx), user.id, &bytes).await,
             "dayone" => import_dayone(pool(cx), &config(cx).journal_key, user.id, &bytes).await,
             _ => {
@@ -151,7 +162,7 @@ pub async fn import_route(cx: &Cx, mut multipart: Multipart) -> Result<SeeOther>
                     "/settings#data",
                     None,
                     Some("Unknown import format."),
-                )))
+                )));
             }
         };
     match result {
@@ -161,7 +172,10 @@ pub async fn import_route(cx: &Cx, mut multipart: Multipart) -> Result<SeeOther>
                 user.id,
                 "import.run",
                 "Imported data",
-                &format!("{} imported, {} skipped ({})", report.imported, report.skipped, kind),
+                &format!(
+                    "{} imported, {} skipped ({})",
+                    report.imported, report.skipped, kind
+                ),
                 Some("settings"),
                 None,
             )
@@ -187,4 +201,3 @@ pub async fn import_route(cx: &Cx, mut multipart: Multipart) -> Result<SeeOther>
         }
     }
 }
-

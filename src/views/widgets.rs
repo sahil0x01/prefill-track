@@ -11,7 +11,9 @@ use uuid::Uuid;
 
 use crate::{
     models::{Book, Habit},
-    views::common::{due_label, fmt_day, heat_level, mood_face, progress, protocol_label, today_for},
+    views::common::{
+        due_label, fmt_day, heat_level, mood_face, progress, protocol_label, today_for,
+    },
 };
 
 #[derive(Debug, Clone, FromRow)]
@@ -59,7 +61,8 @@ pub fn heatmap_cells(
     counts: &HashMap<NaiveDate, i64>,
     weeks: i64,
 ) -> Vec<HeatCell> {
-    let start_of_week = today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()));
+    let start_of_week =
+        today - chrono::Duration::days(i64::from(today.weekday().num_days_from_monday()));
     let start = start_of_week - chrono::Duration::weeks((weeks - 1).max(0));
     let max = counts.values().copied().max().unwrap_or(0);
     (0..weeks * 7)
@@ -252,7 +255,11 @@ pub async fn habit_row(
 }
 
 #[component]
-pub async fn book_row(cx: &Cx, book: BookDisplay, #[default(false)] large: bool) -> Result<impl View> {
+pub async fn book_row(
+    cx: &Cx,
+    book: BookDisplay,
+    #[default(false)] large: bool,
+) -> Result<impl View> {
     let _ = cx;
     let current = book.current_page.unwrap_or(0).max(0);
     let total = book.book.total_pages.max(0);

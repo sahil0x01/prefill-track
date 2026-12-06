@@ -96,7 +96,16 @@ pub async fn execute(
             .bind(body.chars().take(1000).collect::<String>())
             .execute(pool)
             .await?;
-            log_activity(pool, user.id, "capture", "Captured to Inbox", &body, None, None).await;
+            log_activity(
+                pool,
+                user.id,
+                "capture",
+                "Captured to Inbox",
+                &body,
+                None,
+                None,
+            )
+            .await;
             Ok(QuickResult {
                 redirect: "/inbox".into(),
                 toast: "Captured to Inbox.".into(),
@@ -111,7 +120,16 @@ pub async fn execute(
             .bind(&title)
             .fetch_one(pool)
             .await?;
-            log_activity(pool, user.id, "idea", "Captured an idea", &title, Some("idea"), Some(id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "idea",
+                "Captured an idea",
+                &title,
+                Some("idea"),
+                Some(id),
+            )
+            .await;
             Ok(QuickResult {
                 redirect: "/ideas".into(),
                 toast: "Idea captured.".into(),
@@ -139,7 +157,16 @@ pub async fn execute(
                     NoteError::DuplicateTitle => QuickError::DuplicateNote,
                     NoteError::Database(error) => QuickError::Database(error),
                 })?;
-            log_activity(pool, user.id, "note", "Created a note", &note.title, Some("note"), Some(note.id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "note",
+                "Created a note",
+                &note.title,
+                Some("note"),
+                Some(note.id),
+            )
+            .await;
             Ok(QuickResult {
                 redirect: format!("/notes/{}", note.id),
                 toast: "Note created.".into(),
@@ -238,7 +265,16 @@ pub async fn execute(
                 .bind(today)
                 .execute(pool)
                 .await?;
-            log_activity(pool, user.id, "reading", "Read pages", &format!("{pages} pages · {book_title}"), Some("book"), Some(book_id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "reading",
+                "Read pages",
+                &format!("{pages} pages · {book_title}"),
+                Some("book"),
+                Some(book_id),
+            )
+            .await;
             Ok(QuickResult {
                 redirect: format!("/books/{book_id}"),
                 toast: format!("Logged {pages} pages."),
@@ -246,7 +282,8 @@ pub async fn execute(
         }
         QuickTarget::Task => {
             let parsed = ParsedTask::parse(&body, today);
-            let project: Option<(Uuid, Option<Uuid>)> = if let Some(project_name) = &parsed.project {
+            let project: Option<(Uuid, Option<Uuid>)> = if let Some(project_name) = &parsed.project
+            {
                 sqlx::query_as(
                     "SELECT p.id, (SELECT id FROM project_sections s WHERE s.project_id = p.id ORDER BY sort_order, name LIMIT 1)
                      FROM projects p WHERE p.user_id = $1 AND lower(p.name) = lower($2) LIMIT 1",
@@ -284,7 +321,16 @@ pub async fn execute(
             .bind(&parsed.labels)
             .fetch_one(pool)
             .await?;
-            log_activity(pool, user.id, "task", "Added a task", &title, Some("task"), Some(task_id)).await;
+            log_activity(
+                pool,
+                user.id,
+                "task",
+                "Added a task",
+                &title,
+                Some("task"),
+                Some(task_id),
+            )
+            .await;
             Ok(QuickResult {
                 redirect: "/".into(),
                 toast: "Task added.".into(),
@@ -313,9 +359,15 @@ fn split_prefix(text: &str, fallback: QuickTarget) -> (QuickTarget, String) {
 
 fn split_note_text(text: &str) -> (String, String) {
     if let Some((title, body)) = text.split_once('|') {
-        (title.trim().chars().take(200).collect(), body.trim().to_owned())
+        (
+            title.trim().chars().take(200).collect(),
+            body.trim().to_owned(),
+        )
     } else if let Some((title, body)) = text.split_once('\n') {
-        (title.trim().chars().take(200).collect(), body.trim().to_owned())
+        (
+            title.trim().chars().take(200).collect(),
+            body.trim().to_owned(),
+        )
     } else {
         (text.trim().chars().take(200).collect(), String::new())
     }
@@ -324,7 +376,8 @@ fn split_note_text(text: &str) -> (String, String) {
 fn parse_reading(text: &str) -> (i32, String) {
     static READING_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let regex = READING_RE.get_or_init(|| {
-        regex::Regex::new(r"(?i)^read(?:ing)?\s+(\d+)\s+pages?(?:\s+of)?\s+(.+)$").expect("reading regex")
+        regex::Regex::new(r"(?i)^read(?:ing)?\s+(\d+)\s+pages?(?:\s+of)?\s+(.+)$")
+            .expect("reading regex")
     });
     if let Some(caps) = regex.captures(text.trim()) {
         let pages = caps[1].parse::<i32>().unwrap_or(0).clamp(0, 5000);
@@ -365,15 +418,17 @@ impl ParsedTask {
         let mut remaining = text.to_owned();
 
         static NOTE_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-        let note_re = NOTE_RE.get_or_init(|| regex::Regex::new(r"\[\[([^\]]+)\]\]").expect("note regex"));
+        let note_re =
+            NOTE_RE.get_or_init(|| regex::Regex::new(r"\[\[([^\]]+)\]\]").expect("note regex"));
         if let Some(caps) = note_re.captures(&remaining) {
             parsed.note = Some(caps[1].trim().to_owned());
             remaining = note_re.replace_all(&remaining, " ").into_owned();
         }
 
         static PROJECT_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-        let project_re = PROJECT_RE
-            .get_or_init(|| regex::Regex::new(r"(?:^|\s)/([A-Za-z0-9][A-Za-z0-9_-]*)").expect("project regex"));
+        let project_re = PROJECT_RE.get_or_init(|| {
+            regex::Regex::new(r"(?:^|\s)/([A-Za-z0-9][A-Za-z0-9_-]*)").expect("project regex")
+        });
         if let Some(caps) = project_re.captures(&remaining) {
             parsed.project = Some(caps[1].to_owned());
             remaining = project_re.replace_all(&remaining, " ").into_owned();
@@ -389,8 +444,9 @@ impl ParsedTask {
         }
 
         static LABEL_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-        let label_re = LABEL_RE
-            .get_or_init(|| regex::Regex::new(r"(?:^|\s)[#@]([A-Za-z0-9][A-Za-z0-9_-]*)").expect("label regex"));
+        let label_re = LABEL_RE.get_or_init(|| {
+            regex::Regex::new(r"(?:^|\s)[#@]([A-Za-z0-9][A-Za-z0-9_-]*)").expect("label regex")
+        });
         for caps in label_re.captures_iter(&remaining) {
             let label = caps[1].to_lowercase();
             if !parsed.labels.contains(&label) {
@@ -456,7 +512,10 @@ mod tests {
     #[test]
     fn task_tokens_are_parsed() {
         let today = NaiveDate::from_ymd_opt(2026, 12, 6).unwrap();
-        let parsed = ParsedTask::parse("Review KV cache #systems @research /Build p1 tomorrow", today);
+        let parsed = ParsedTask::parse(
+            "Review KV cache #systems @research /Build p1 tomorrow",
+            today,
+        );
         assert_eq!(parsed.title, "Review KV cache");
         assert_eq!(parsed.priority, 1);
         assert_eq!(parsed.labels, vec!["systems", "research"]);
@@ -476,7 +535,10 @@ mod tests {
     #[test]
     fn reading_prefix_is_understood() {
         assert_eq!(parse_reading("read 25 pages of The Mom Test").0, 25);
-        assert_eq!(parse_reading("read 25 pages of The Mom Test").1, "The Mom Test");
+        assert_eq!(
+            parse_reading("read 25 pages of The Mom Test").1,
+            "The Mom Test"
+        );
     }
 
     #[test]

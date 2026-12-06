@@ -62,7 +62,15 @@ pub async fn quick_add(cx: &Cx, Form(form): Form<QuickAddForm>) -> Result<SeeOth
     )
     .await
     {
-        Ok(result) => Ok(see_other(flash_url(&result.redirect, Some(&result.toast), None))),
-        Err(error) => Ok(see_other(flash_url(&return_to, None, Some(&error.to_string())))),
+        Ok(result) => Ok(see_other(flash_url(
+            &result.redirect,
+            Some(&result.toast),
+            None,
+        ))),
+        Err(error) => Ok(see_other(flash_url(
+            &return_to,
+            None,
+            Some(&error.to_string()),
+        ))),
     }
 }

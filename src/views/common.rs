@@ -1,10 +1,6 @@
 use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use serde::de::DeserializeOwned;
-use topcoat::{
-    context::Cx,
-    router::request,
-    view::Unescaped,
-};
+use topcoat::{context::Cx, router::request, view::Unescaped};
 
 use crate::models::User;
 
@@ -196,7 +192,6 @@ pub fn strip_html(value: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
-
 
 pub fn flash_url(path: &str, toast: Option<&str>, error: Option<&str>) -> String {
     let (mut url, fragment) = match path.split_once('#') {

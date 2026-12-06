@@ -1,3 +1,9 @@
+use crate::{
+    auth::{current, log_activity},
+    models::WeeklyReview,
+    state::pool,
+    views::common::{flash_url, fmt_day, fmt_long_date, today_for, week_number, week_start_for},
+};
 use chrono::{Duration, NaiveDate};
 use serde::Deserialize;
 use topcoat::{
@@ -9,14 +15,6 @@ use topcoat::{
         page, route,
     },
     view::{View, view},
-};
-use crate::{
-    auth::{current, log_activity},
-    models::WeeklyReview,
-    state::pool,
-    views::common::{
-        flash_url, fmt_day, fmt_long_date, today_for, week_start_for, week_number,
-    },
 };
 
 #[derive(Debug, Deserialize)]
@@ -40,15 +38,17 @@ pub async fn review(cx: &Cx) -> Result<impl View> {
     let user = current(cx);
     let today = today_for(user);
     let this_week = week_start_for(today, user.week_start);
-    let week_start = parse_week(crate::views::common::query_value(cx, "week").as_deref(), this_week);
+    let week_start = parse_week(
+        crate::views::common::query_value(cx, "week").as_deref(),
+        this_week,
+    );
     let week_end = week_start + Duration::days(6);
-    let review: Option<WeeklyReview> = sqlx::query_as(
-        "SELECT * FROM weekly_reviews WHERE user_id=$1 AND week_start=$2",
-    )
-    .bind(user.id)
-    .bind(week_start)
-    .fetch_optional(pool)
-    .await?;
+    let review: Option<WeeklyReview> =
+        sqlx::query_as("SELECT * FROM weekly_reviews WHERE user_id=$1 AND week_start=$2")
+            .bind(user.id)
+            .bind(week_start)
+            .fetch_optional(pool)
+            .await?;
     let completed_tasks: Vec<(String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
         "SELECT title, completed_at FROM tasks WHERE user_id=$1 AND completed
          AND completed_at::date BETWEEN $2 AND $3 ORDER BY completed_at DESC",
@@ -303,12 +303,39 @@ pub async fn save(cx: &Cx, Form(form): Form<ReviewForm>) -> Result<SeeOther> {
     )
     .bind(user.id)
     .bind(week_start)
-    .bind(form.wins.unwrap_or_default().chars().take(10000).collect::<String>())
-    .bind(form.needs_attention.unwrap_or_default().chars().take(10000).collect::<String>())
-    .bind(form.reflection.unwrap_or_default().chars().take(20000).collect::<String>())
+    .bind(
+        form.wins
+            .unwrap_or_default()
+            .chars()
+            .take(10000)
+            .collect::<String>(),
+    )
+    .bind(
+        form.needs_attention
+            .unwrap_or_default()
+            .chars()
+            .take(10000)
+            .collect::<String>(),
+    )
+    .bind(
+        form.reflection
+            .unwrap_or_default()
+            .chars()
+            .take(20000)
+            .collect::<String>(),
+    )
     .execute(pool)
     .await?;
-    log_activity(pool, user.id, "review.save", "Saved a weekly review", &format!("Week of {}", fmt_day(week_start)), Some("review"), None).await;
+    log_activity(
+        pool,
+        user.id,
+        "review.save",
+        "Saved a weekly review",
+        &format!("Week of {}", fmt_day(week_start)),
+        Some("review"),
+        None,
+    )
+    .await;
     Ok(see_other(flash_url(
         &format!("/review?week={}", week_start.format("%Y-%m-%d")),
         Some("Review saved"),

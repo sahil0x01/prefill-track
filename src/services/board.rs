@@ -11,7 +11,13 @@ pub fn validate_board(value: Value) -> Value {
     let objects: Vec<Value> = value
         .get("objects")
         .and_then(Value::as_array)
-        .map(|values| values.iter().take(MAX_OBJECTS).filter_map(validate_object).collect())
+        .map(|values| {
+            values
+                .iter()
+                .take(MAX_OBJECTS)
+                .filter_map(validate_object)
+                .collect()
+        })
         .unwrap_or_default();
     json!({ "version": 1, "objects": objects })
 }

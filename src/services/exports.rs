@@ -42,9 +42,13 @@ fn filename(value: &str) -> String {
 
 fn csv_bytes(headers: &[&str], rows: &[Vec<String>]) -> Result<Vec<u8>, ExportError> {
     let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(headers).map_err(|_| ExportError::Io(std::io::Error::other("csv")))?;
+    writer
+        .write_record(headers)
+        .map_err(|_| ExportError::Io(std::io::Error::other("csv")))?;
     for row in rows {
-        writer.write_record(row).map_err(|_| ExportError::Io(std::io::Error::other("csv")))?;
+        writer
+            .write_record(row)
+            .map_err(|_| ExportError::Io(std::io::Error::other("csv")))?;
     }
     writer
         .into_inner()
@@ -56,44 +60,41 @@ pub async fn export_all(
     journal_key: &[u8; 32],
     user_id: Uuid,
 ) -> Result<Vec<u8>, ExportError> {
-    let notes: Vec<Note> = sqlx::query_as("SELECT * FROM notes WHERE user_id=$1 ORDER BY lower(title)")
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
-    let projects: Vec<Project> = sqlx::query_as(
-        "SELECT * FROM projects WHERE user_id=$1 ORDER BY lower(name)",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    let tasks: Vec<Task> = sqlx::query_as(
-        "SELECT * FROM tasks WHERE user_id=$1 ORDER BY created_at",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    let books: Vec<Book> = sqlx::query_as("SELECT * FROM books WHERE user_id=$1 ORDER BY lower(title)")
-        .bind(user_id)
-        .fetch_all(pool)
-        .await?;
-    let ideas: Vec<Idea> = sqlx::query_as(
-        "SELECT * FROM ideas WHERE user_id=$1 ORDER BY captured_at",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    let journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY name",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
-    let media: Vec<Media> = sqlx::query_as(
-        "SELECT * FROM media WHERE user_id=$1 ORDER BY created_at",
-    )
-    .bind(user_id)
-    .fetch_all(pool)
-    .await?;
+    let notes: Vec<Note> =
+        sqlx::query_as("SELECT * FROM notes WHERE user_id=$1 ORDER BY lower(title)")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let projects: Vec<Project> =
+        sqlx::query_as("SELECT * FROM projects WHERE user_id=$1 ORDER BY lower(name)")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let tasks: Vec<Task> =
+        sqlx::query_as("SELECT * FROM tasks WHERE user_id=$1 ORDER BY created_at")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let books: Vec<Book> =
+        sqlx::query_as("SELECT * FROM books WHERE user_id=$1 ORDER BY lower(title)")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let ideas: Vec<Idea> =
+        sqlx::query_as("SELECT * FROM ideas WHERE user_id=$1 ORDER BY captured_at")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY name")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
+    let media: Vec<Media> =
+        sqlx::query_as("SELECT * FROM media WHERE user_id=$1 ORDER BY created_at")
+            .bind(user_id)
+            .fetch_all(pool)
+            .await?;
     let project_names: std::collections::HashMap<Uuid, String> = projects
         .iter()
         .map(|project| (project.id, project.name.clone()))
@@ -156,7 +157,9 @@ pub async fn export_all(
                 task.title.clone(),
                 task.notes.clone(),
                 task.completed.to_string(),
-                task.due_date.map(|date| date.to_string()).unwrap_or_default(),
+                task.due_date
+                    .map(|date| date.to_string())
+                    .unwrap_or_default(),
                 format!("P{}", task.priority),
                 task.project_id
                     .and_then(|id| project_names.get(&id).cloned())
@@ -170,7 +173,15 @@ pub async fn export_all(
     zip.start_file("tasks.csv", options)?;
     zip.write_all(&csv_bytes(
         &[
-            "title", "notes", "completed", "due", "priority", "project", "labels", "board", "created",
+            "title",
+            "notes",
+            "completed",
+            "due",
+            "priority",
+            "project",
+            "labels",
+            "board",
+            "created",
         ],
         &task_rows,
     )?)?;
@@ -183,16 +194,24 @@ pub async fn export_all(
                 book.author.clone(),
                 book.status.clone(),
                 book.total_pages.to_string(),
-                book.rating.map(|rating| rating.to_string()).unwrap_or_default(),
+                book.rating
+                    .map(|rating| rating.to_string())
+                    .unwrap_or_default(),
                 book.review.clone(),
-                book.started_on.map(|date| date.to_string()).unwrap_or_default(),
-                book.finished_on.map(|date| date.to_string()).unwrap_or_default(),
+                book.started_on
+                    .map(|date| date.to_string())
+                    .unwrap_or_default(),
+                book.finished_on
+                    .map(|date| date.to_string())
+                    .unwrap_or_default(),
             ]
         })
         .collect();
     zip.start_file("library.csv", options)?;
     zip.write_all(&csv_bytes(
-        &["title", "author", "status", "pages", "rating", "review", "started", "finished"],
+        &[
+            "title", "author", "status", "pages", "rating", "review", "started", "finished",
+        ],
         &book_rows,
     )?)?;
 
@@ -218,7 +237,16 @@ pub async fn export_all(
 
     let mut journal_manifest = Vec::new();
     for journal in &journals {
-        let entries = list_entries(pool, journal_key, user_id, Some(journal.id), None, None, 10_000).await?;
+        let entries = list_entries(
+            pool,
+            journal_key,
+            user_id,
+            Some(journal.id),
+            None,
+            None,
+            10_000,
+        )
+        .await?;
         for entry in &entries {
             let path = format!(
                 "journal/{}/{}-{}.md",
@@ -232,7 +260,10 @@ pub async fn export_all(
                 entry.title.replace('\n', " "),
                 entry.entry_date,
                 entry.mood.map(|mood| mood.to_string()).unwrap_or_default(),
-                entry.energy.map(|energy| energy.to_string()).unwrap_or_default(),
+                entry
+                    .energy
+                    .map(|energy| energy.to_string())
+                    .unwrap_or_default(),
                 entry.tags.join(", ")
             );
             zip.write_all(meta.as_bytes())?;
@@ -252,7 +283,11 @@ pub async fn export_all(
         }
     }
     zip.start_file("journal.json", options)?;
-    zip.write_all(serde_json::to_string_pretty(&journal_manifest).unwrap_or_default().as_bytes())?;
+    zip.write_all(
+        serde_json::to_string_pretty(&journal_manifest)
+            .unwrap_or_default()
+            .as_bytes(),
+    )?;
 
     zip.start_file("media.json", options)?;
     zip.write_all(

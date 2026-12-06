@@ -73,18 +73,16 @@ fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
 pub async fn settings_page(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
-    let session_count: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM sessions WHERE user_id=$1 AND expires_at > now()",
-    )
-    .bind(user.id)
-    .fetch_one(pool)
-    .await?;
+    let journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
+    let session_count: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM sessions WHERE user_id=$1 AND expires_at > now()")
+            .bind(user.id)
+            .fetch_one(pool)
+            .await?;
     let media_count: i64 = sqlx::query_scalar("SELECT count(*) FROM media WHERE user_id=$1")
         .bind(user.id)
         .fetch_one(pool)
@@ -379,11 +377,19 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
 pub async fn save_profile(cx: &Cx, Form(form): Form<ProfileForm>) -> Result<SeeOther> {
     let name = form.display_name.trim();
     if name.is_empty() {
-        return Ok(see_other(flash_url("/settings", None, Some("A display name is required."))));
+        return Ok(see_other(flash_url(
+            "/settings",
+            None,
+            Some("A display name is required."),
+        )));
     }
     let timezone = form.timezone.trim();
     if timezone.parse::<chrono_tz::Tz>().is_err() {
-        return Ok(see_other(flash_url("/settings", None, Some("Choose a valid time zone."))));
+        return Ok(see_other(flash_url(
+            "/settings",
+            None,
+            Some("Choose a valid time zone."),
+        )));
     }
     sqlx::query("UPDATE users SET display_name=$2, timezone=$3, updated_at=now() WHERE id=$1")
         .bind(current(cx).id)
@@ -391,7 +397,11 @@ pub async fn save_profile(cx: &Cx, Form(form): Form<ProfileForm>) -> Result<SeeO
         .bind(timezone)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/settings", Some("Profile saved"), None)))
+    Ok(see_other(flash_url(
+        "/settings",
+        Some("Profile saved"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/settings/preferences")]
@@ -404,15 +414,21 @@ pub async fn save_preferences(cx: &Cx, Form(form): Form<PreferencesForm>) -> Res
         Some("reading") => "reading",
         _ => "live",
     };
-    let link_format = if form.link_format.as_deref() == Some("markdown") { "markdown" } else { "wikilink" };
+    let link_format = if form.link_format.as_deref() == Some("markdown") {
+        "markdown"
+    } else {
+        "wikilink"
+    };
     let journal = parse_uuid(form.default_journal_id.as_deref());
     let journal = if let Some(id) = journal {
-        sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM journals WHERE id=$1 AND user_id=$2)")
-            .bind(id)
-            .bind(user.id)
-            .fetch_one(pool)
-            .await?
-            .then_some(id)
+        sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM journals WHERE id=$1 AND user_id=$2)",
+        )
+        .bind(id)
+        .bind(user.id)
+        .fetch_one(pool)
+        .await?
+        .then_some(id)
     } else {
         None
     };
@@ -439,29 +455,52 @@ pub async fn save_preferences(cx: &Cx, Form(form): Form<PreferencesForm>) -> Res
     .bind(nudge)
     .execute(pool)
     .await?;
-    Ok(see_other(flash_url("/settings", Some("Preferences saved"), None)))
+    Ok(see_other(flash_url(
+        "/settings",
+        Some("Preferences saved"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/settings/password")]
 pub async fn change_password(cx: &Cx, Form(form): Form<PasswordForm>) -> Result<SeeOther> {
     let user = current(cx);
     if !verify_password(&user.password_hash, &form.current_password) {
-        return Ok(see_other(flash_url("/settings", None, Some("The current password is not correct."))));
+        return Ok(see_other(flash_url(
+            "/settings",
+            None,
+            Some("The current password is not correct."),
+        )));
     }
     if form.new_password.chars().count() < 10 {
-        return Ok(see_other(flash_url("/settings", None, Some("New passwords need at least ten characters."))));
+        return Ok(see_other(flash_url(
+            "/settings",
+            None,
+            Some("New passwords need at least ten characters."),
+        )));
     }
     if form.new_password != form.confirm_password {
-        return Ok(see_other(flash_url("/settings", None, Some("The new passwords do not match."))));
+        return Ok(see_other(flash_url(
+            "/settings",
+            None,
+            Some("The new passwords do not match."),
+        )));
     }
-    let hash = hash_password(&form.new_password)
-        .map_err(|_| topcoat::router::error::internal_server_error(std::io::Error::other("password hashing failed")))?;
+    let hash = hash_password(&form.new_password).map_err(|_| {
+        topcoat::router::error::internal_server_error(std::io::Error::other(
+            "password hashing failed",
+        ))
+    })?;
     sqlx::query("UPDATE users SET password_hash=$2, updated_at=now() WHERE id=$1")
         .bind(user.id)
         .bind(hash)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/settings", Some("Password changed"), None)))
+    Ok(see_other(flash_url(
+        "/settings",
+        Some("Password changed"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/settings/sessions/revoke")]
@@ -473,5 +512,9 @@ pub async fn revoke_sessions(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<Se
         .bind(current_session)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/settings", Some("Other sessions signed out"), None)))
+    Ok(see_other(flash_url(
+        "/settings",
+        Some("Other sessions signed out"),
+        None,
+    )))
 }

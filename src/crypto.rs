@@ -22,10 +22,7 @@ pub fn token_hash(token: &str) -> [u8; 32] {
     Sha256::digest(token.as_bytes()).into()
 }
 
-pub fn encrypt_journal(
-    key: &[u8; 32],
-    plaintext: &str,
-) -> Result<(Vec<u8>, Vec<u8>), CryptoError> {
+pub fn encrypt_journal(key: &[u8; 32], plaintext: &str) -> Result<(Vec<u8>, Vec<u8>), CryptoError> {
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(key));
     let nonce_bytes = random_bytes::<12>();
     let nonce = Nonce::from_slice(&nonce_bytes);

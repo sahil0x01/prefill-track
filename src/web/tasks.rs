@@ -119,7 +119,11 @@ pub async fn create_task(cx: &Cx, Form(form): Form<CreateTaskForm>) -> Result<Se
     let redirect = safe_return(form.redirect.as_deref(), "/");
     let title: String = form.title.trim().chars().take(500).collect();
     if title.is_empty() {
-        return Ok(see_other(flash_url(&redirect, None, Some("Write a task title."))));
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Write a task title."),
+        )));
     }
     let (project_id, section_id) = validate_project(
         pool,
@@ -152,7 +156,16 @@ pub async fn create_task(cx: &Cx, Form(form): Form<CreateTaskForm>) -> Result<Se
     .bind(form.is_focus.as_deref() == Some("true"))
     .fetch_one(pool)
     .await?;
-    log_activity(pool, user.id, "task", "Added a task", &title, Some("task"), Some(task_id)).await;
+    log_activity(
+        pool,
+        user.id,
+        "task",
+        "Added a task",
+        &title,
+        Some("task"),
+        Some(task_id),
+    )
+    .await;
     Ok(see_other(flash_url(&redirect, Some("Task added."), None)))
 }
 
@@ -177,7 +190,11 @@ pub async fn toggle_task(cx: &Cx, Form(form): Form<ToggleTaskForm>) -> Result<Se
             pool,
             user.id,
             if completed { "done" } else { "reopen" },
-            if completed { "Completed a task" } else { "Reopened a task" },
+            if completed {
+                "Completed a task"
+            } else {
+                "Reopened a task"
+            },
             &title,
             Some("task"),
             Some(id),
@@ -230,7 +247,11 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     let redirect = safe_return(form.redirect.as_deref(), "/");
     let title: String = form.title.trim().chars().take(500).collect();
     if title.is_empty() {
-        return Ok(see_other(flash_url(&redirect, None, Some("Write a task title."))));
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Write a task title."),
+        )));
     }
     let (project_id, section_id) = validate_project(
         pool,
@@ -255,7 +276,13 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     .bind(id)
     .bind(user.id)
     .bind(&title)
-    .bind(form.notes.unwrap_or_default().chars().take(5000).collect::<String>())
+    .bind(
+        form.notes
+            .unwrap_or_default()
+            .chars()
+            .take(5000)
+            .collect::<String>(),
+    )
     .bind(parse_date(form.due_date.as_deref()))
     .bind(project_id)
     .bind(section_id)
@@ -303,8 +330,16 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
     .fetch_all(pool)
     .await?;
     let today = today_for(user);
-    let open: Vec<TaskDisplay> = tasks.iter().filter(|task| !task.completed).cloned().collect();
-    let done: Vec<TaskDisplay> = tasks.iter().filter(|task| task.completed).cloned().collect();
+    let open: Vec<TaskDisplay> = tasks
+        .iter()
+        .filter(|task| !task.completed)
+        .cloned()
+        .collect();
+    let done: Vec<TaskDisplay> = tasks
+        .iter()
+        .filter(|task| task.completed)
+        .cloned()
+        .collect();
     let overdue: Vec<TaskDisplay> = open
         .iter()
         .filter(|task| task.due_date.map(|date| date < today).unwrap_or(false))
@@ -435,11 +470,13 @@ pub async fn move_task(cx: &Cx, Form(form): Form<MoveTaskForm>) -> Result<SeeOth
     };
     let id = *task_id(cx).map_err(|_| topcoat::router::error::not_found())?;
     let redirect = safe_return(form.redirect.as_deref(), "/");
-    sqlx::query("UPDATE tasks SET board_status = $3, updated_at = now() WHERE id = $1 AND user_id = $2")
-        .bind(id)
-        .bind(current(cx).id)
-        .bind(status)
-        .execute(pool(cx))
-        .await?;
+    sqlx::query(
+        "UPDATE tasks SET board_status = $3, updated_at = now() WHERE id = $1 AND user_id = $2",
+    )
+    .bind(id)
+    .bind(current(cx).id)
+    .bind(status)
+    .execute(pool(cx))
+    .await?;
     Ok(see_other(redirect))
 }

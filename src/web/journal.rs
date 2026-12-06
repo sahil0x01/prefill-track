@@ -16,13 +16,11 @@ use topcoat::{
 use uuid::Uuid;
 
 use crate::{
-    auth::{
-        current, hash_password, record_failure, session_id, throttle_lock, verify_password,
-    },
+    auth::{current, hash_password, record_failure, session_id, throttle_lock, verify_password},
     models::{Journal, JournalEntry, Media},
     services::journal::{
-        NewEntry, create_entry, default_journal, is_unlocked, list_entries,
-        lock, load_entry, prompt_for, save_entry, unlock,
+        NewEntry, create_entry, default_journal, is_unlocked, list_entries, load_entry, lock,
+        prompt_for, save_entry, unlock,
     },
     state::{config, pool},
     views::common::{
@@ -97,7 +95,9 @@ fn parse_month(value: Option<&str>, fallback: NaiveDate) -> NaiveDate {
     value
         .filter(|value| !value.trim().is_empty())
         .and_then(|value| NaiveDate::parse_from_str(&format!("{value}-01"), "%Y-%m-%d").ok())
-        .unwrap_or_else(|| NaiveDate::from_ymd_opt(fallback.year(), fallback.month(), 1).unwrap_or(fallback))
+        .unwrap_or_else(|| {
+            NaiveDate::from_ymd_opt(fallback.year(), fallback.month(), 1).unwrap_or(fallback)
+        })
 }
 
 fn month_grid(
@@ -117,12 +117,14 @@ fn month_grid(
     .unwrap_or(first);
     let mut date = first;
     while date < next {
-        let found = entries.iter().find(|(entry_date, _, _)| *entry_date == date);
+        let found = entries
+            .iter()
+            .find(|(entry_date, _, _)| *entry_date == date);
         cells.push(Some(DayCell {
             date,
             entry: found.map(|(_, id, _)| *id),
             mood: found.and_then(|(_, _, mood)| *mood),
-            }));
+        }));
         let _ = today;
         date += Duration::days(1);
     }
@@ -137,11 +139,13 @@ fn journal_key(cx: &Cx) -> [u8; 32] {
 }
 
 async fn owned_journal(cx: &Cx, id: Uuid) -> Result<Option<Journal>> {
-    Ok(sqlx::query_as("SELECT * FROM journals WHERE id=$1 AND user_id=$2")
-        .bind(id)
-        .bind(current(cx).id)
-        .fetch_optional(pool(cx))
-        .await?)
+    Ok(
+        sqlx::query_as("SELECT * FROM journals WHERE id=$1 AND user_id=$2")
+            .bind(id)
+            .bind(current(cx).id)
+            .fetch_optional(pool(cx))
+            .await?,
+    )
 }
 
 async fn unlock_state(cx: &Cx, journal: &Journal) -> Result<bool> {
@@ -164,12 +168,11 @@ pub async fn journal_home(cx: &Cx) -> Result<SeeOther> {
 pub async fn journal_setup(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
+    let journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
 
     Ok(view! {
         <div class="pf-content-grid">
@@ -214,12 +217,11 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
         return Err(topcoat::router::error::not_found().into());
     };
     let unlocked = unlock_state(cx, &record).await?;
-    let all_journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
+    let all_journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
     let today = today_for(user);
     let key = journal_key(cx);
     let entries: Vec<JournalEntry> = if unlocked {
@@ -227,10 +229,16 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
     } else {
         Vec::new()
     };
-    let todays_entry = entries.iter().find(|entry| entry.entry_date == today).cloned();
+    let todays_entry = entries
+        .iter()
+        .find(|entry| entry.entry_date == today)
+        .cloned();
     let dates: Vec<NaiveDate> = entries.iter().map(|entry| entry.entry_date).collect();
     let streak = streak_for_dates(today, &dates);
-    let total_words: i64 = entries.iter().map(|entry| i64::from(entry.word_count)).sum();
+    let total_words: i64 = entries
+        .iter()
+        .map(|entry| i64::from(entry.word_count))
+        .sum();
     let month = parse_month(query_value(cx, "month").as_deref(), today);
     let month_entries: Vec<(NaiveDate, Uuid, Option<i16>)> = entries
         .iter()
@@ -239,7 +247,9 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
     let calendar = month_grid(month, user.week_start, today, &month_entries);
     let month_count = entries
         .iter()
-        .filter(|entry| entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month())
+        .filter(|entry| {
+            entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month()
+        })
         .count();
     let prev = if month.month() == 1 {
         NaiveDate::from_ymd_opt(month.year() - 1, 12, 1)
@@ -483,11 +493,15 @@ pub async fn journal_calendar(cx: &Cx) -> Result<impl View> {
     .unwrap_or(month);
     let month_entries_count = entries
         .iter()
-        .filter(|entry| entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month())
+        .filter(|entry| {
+            entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month()
+        })
         .count();
     let month_words: i64 = entries
         .iter()
-        .filter(|entry| entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month())
+        .filter(|entry| {
+            entry.entry_date.year() == month.year() && entry.entry_date.month() == month.month()
+        })
         .map(|entry| i64::from(entry.word_count))
         .sum();
     let week_days = crate::web::habits::week_days(today, user.week_start);
@@ -549,7 +563,9 @@ pub async fn journal_calendar(cx: &Cx) -> Result<impl View> {
 
 #[route(GET "/(app)/journal/entry/new")]
 pub async fn new_entry_page(cx: &Cx) -> Result<SeeOther> {
-    let Some(journal_id) = query_value(cx, "journal").and_then(|value| Uuid::parse_str(&value).ok()) else {
+    let Some(journal_id) =
+        query_value(cx, "journal").and_then(|value| Uuid::parse_str(&value).ok())
+    else {
         return Ok(see_other("/journal"));
     };
     let date = query_value(cx, "date")
@@ -577,7 +593,11 @@ async fn create_and_redirect(cx: &Cx, journal: Uuid, date: NaiveDate) -> Result<
     let pool = pool(cx);
     let user = current(cx);
     let Some(record) = owned_journal(cx, journal).await? else {
-        return Ok(see_other(flash_url("/journal", None, Some("Journal not found."))));
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Journal not found."),
+        )));
     };
     if !unlock_state(cx, &record).await? {
         return Ok(see_other(flash_url(
@@ -786,22 +806,37 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
 }
 
 #[route(POST "/(app)/api/journal/{entry_id}")]
-pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(StatusCode, Json<serde_json::Value>)> {
+pub async fn save_api(
+    cx: &Cx,
+    Json(payload): Json<SavePayload>,
+) -> Result<(StatusCode, Json<serde_json::Value>)> {
     let pool = pool(cx);
     let user = current(cx);
     let key = journal_key(cx);
     let existing = load_entry(pool, &key, user.id, *entry_id(cx)?).await.ok();
     let Some(record) = existing else {
-        return Ok((StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "Entry not found." }))));
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Entry not found." })),
+        ));
     };
     let Some(journal) = owned_journal(cx, record.journal_id).await? else {
-        return Ok((StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "Journal not found." }))));
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({ "error": "Journal not found." })),
+        ));
     };
     if !unlock_state(cx, &journal).await? {
-        return Ok((StatusCode::LOCKED, Json(serde_json::json!({ "error": "Journal is locked." }))));
+        return Ok((
+            StatusCode::LOCKED,
+            Json(serde_json::json!({ "error": "Journal is locked." })),
+        ));
     }
     let markdown = payload.markdown.chars().take(500_000).collect::<String>();
-    let title = payload.title.filter(|title| !title.trim().is_empty()).unwrap_or(record.title);
+    let title = payload
+        .title
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or(record.title);
     match save_entry(pool, &key, user.id, record.id, &title, &markdown).await {
         Ok(entry) => Ok((
             StatusCode::OK,
@@ -813,7 +848,10 @@ pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(Stat
         )),
         Err(error) => {
             tracing::error!("journal save failed: {error}");
-            Ok((StatusCode::INTERNAL_SERVER_ERROR, Json(serde_json::json!({ "error": "Could not save the entry." }))))
+            Ok((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": "Could not save the entry." })),
+            ))
         }
     }
 }
@@ -830,7 +868,11 @@ pub async fn entry_meta(cx: &Cx, Form(form): Form<EntryMetaForm>) -> Result<SeeO
     .fetch_optional(pool)
     .await?;
     let Some((id, journal_id, current_title)) = entry else {
-        return Ok(see_other(flash_url("/journal", None, Some("Entry not found."))));
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Entry not found."),
+        )));
     };
     let tags: Vec<String> = form
         .tags
@@ -851,8 +893,20 @@ pub async fn entry_meta(cx: &Cx, Form(form): Form<EntryMetaForm>) -> Result<SeeO
     .bind(title.chars().take(200).collect::<String>())
     .bind(form.mood.filter(|mood| (1..=5).contains(mood)))
     .bind(form.energy.filter(|energy| (1..=5).contains(energy)))
-    .bind(form.weather.unwrap_or_default().chars().take(100).collect::<String>())
-    .bind(form.location.unwrap_or_default().chars().take(200).collect::<String>())
+    .bind(
+        form.weather
+            .unwrap_or_default()
+            .chars()
+            .take(100)
+            .collect::<String>(),
+    )
+    .bind(
+        form.location
+            .unwrap_or_default()
+            .chars()
+            .take(200)
+            .collect::<String>(),
+    )
     .bind(&tags)
     .bind(parse_uuid(form.photo_media_id.as_deref()))
     .execute(pool)
@@ -880,7 +934,11 @@ pub async fn delete_entry(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<SeeOt
             Some("Entry deleted"),
             None,
         ))),
-        None => Ok(see_other(flash_url("/journal", None, Some("Entry not found.")))),
+        None => Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Entry not found."),
+        ))),
     }
 }
 
@@ -888,7 +946,11 @@ pub async fn delete_entry(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<SeeOt
 pub async fn create_journal(cx: &Cx, Form(form): Form<JournalForm>) -> Result<SeeOther> {
     let name = form.name.trim();
     if name.is_empty() {
-        return Ok(see_other(flash_url("/journal/setup", None, Some("Name the journal."))));
+        return Ok(see_other(flash_url(
+            "/journal/setup",
+            None,
+            Some("Name the journal."),
+        )));
     }
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journals (user_id, name, description, color) VALUES ($1,$2,$3,$4)
@@ -896,7 +958,13 @@ pub async fn create_journal(cx: &Cx, Form(form): Form<JournalForm>) -> Result<Se
     )
     .bind(current(cx).id)
     .bind(name.chars().take(120).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(match form.color.as_deref() {
         Some("dot-purple") => "dot-purple",
         Some("dot-amber") => "dot-amber",
@@ -979,7 +1047,11 @@ pub async fn update_journal(cx: &Cx, Form(form): Form<JournalSettingsForm>) -> R
     let user = current(cx);
     let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
-        return Ok(see_other(flash_url("/journal", None, Some("Journal not found."))));
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Journal not found."),
+        )));
     };
     let remove_lock = form.remove_lock.as_deref() == Some("true");
     let passcode = form.passcode.unwrap_or_default();
@@ -1001,7 +1073,7 @@ pub async fn update_journal(cx: &Cx, Form(form): Form<JournalSettingsForm>) -> R
                     &format!("/journal/{}/settings", record.id),
                     None,
                     Some("Could not set the passcode."),
-                )))
+                )));
             }
         }
     }
@@ -1020,7 +1092,13 @@ pub async fn update_journal(cx: &Cx, Form(form): Form<JournalSettingsForm>) -> R
     .bind(record.id)
     .bind(user.id)
     .bind(form.name.trim().chars().take(120).collect::<String>())
-    .bind(form.description.unwrap_or_default().chars().take(1000).collect::<String>())
+    .bind(
+        form.description
+            .unwrap_or_default()
+            .chars()
+            .take(1000)
+            .collect::<String>(),
+    )
     .bind(color)
     .bind(new_hash.flatten())
     .bind(remove_lock)
@@ -1046,7 +1124,11 @@ pub async fn unlock_journal(cx: &Cx, Form(form): Form<UnlockForm>) -> Result<See
     let user = current(cx);
     let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
-        return Ok(see_other(flash_url("/journal", None, Some("Journal not found."))));
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Journal not found."),
+        )));
     };
     let throttle_key = format!("journal:{}:{}", user.id, record.id);
     if throttle_lock(pool, &throttle_key).await?.is_some() {
@@ -1112,19 +1194,22 @@ pub async fn delete_journal(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<See
         .bind(user.id)
         .execute(pool)
         .await?;
-    Ok(see_other(flash_url("/journal/setup", Some("Journal deleted"), None)))
+    Ok(see_other(flash_url(
+        "/journal/setup",
+        Some("Journal deleted"),
+        None,
+    )))
 }
 
 #[page("/(app)/journal/new")]
 pub async fn new_entry_chooser(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
+    let journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
     let date = query_value(cx, "date")
         .and_then(|value| NaiveDate::parse_from_str(&value, "%Y-%m-%d").ok())
         .unwrap_or_else(|| today_for(user));
@@ -1168,12 +1253,11 @@ pub async fn new_entry_chooser(cx: &Cx) -> Result<impl View> {
 pub async fn journal_timeline(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journals: Vec<Journal> = sqlx::query_as(
-        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
+    let journals: Vec<Journal> =
+        sqlx::query_as("SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name")
+            .bind(user.id)
+            .fetch_all(pool)
+            .await?;
     let key = journal_key(cx);
     let mut timeline: Vec<(Journal, JournalEntry)> = Vec::new();
     for journal in &journals {
@@ -1185,12 +1269,20 @@ pub async fn journal_timeline(cx: &Cx) -> Result<impl View> {
             timeline.push((journal.clone(), entry));
         }
     }
-    timeline.sort_by(|a, b| b.1.entry_date.cmp(&a.1.entry_date).then_with(|| b.1.updated_at.cmp(&a.1.updated_at)));
+    timeline.sort_by(|a, b| {
+        b.1.entry_date
+            .cmp(&a.1.entry_date)
+            .then_with(|| b.1.updated_at.cmp(&a.1.updated_at))
+    });
     let today = today_for(user);
     let total = timeline.len();
     let on_this_day: Vec<(Journal, JournalEntry)> = timeline
         .iter()
-        .filter(|(_, entry)| entry.entry_date.month() == today.month() && entry.entry_date.day() == today.day() && entry.entry_date != today)
+        .filter(|(_, entry)| {
+            entry.entry_date.month() == today.month()
+                && entry.entry_date.day() == today.day()
+                && entry.entry_date != today
+        })
         .take(6)
         .cloned()
         .collect();

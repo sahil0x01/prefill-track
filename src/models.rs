@@ -244,7 +244,6 @@ pub struct SavedSearch {
     pub query: String,
 }
 
-
 #[derive(Debug, Clone, Serialize)]
 pub struct LinkPreview {
     pub id: String,
@@ -255,4 +254,3 @@ pub struct LinkPreview {
     pub tags: Vec<String>,
     pub href: String,
 }
-

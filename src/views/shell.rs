@@ -277,7 +277,11 @@ async fn rail_link(
     label: &str,
     active: bool,
 ) -> Result<impl View> {
-    let class = if active { "pf-rail-link active" } else { "pf-rail-link" };
+    let class = if active {
+        "pf-rail-link active"
+    } else {
+        "pf-rail-link"
+    };
     Ok(view! {
         <a href=(href) class=(class) title=(label) aria-label=(label) if active { aria-current="page" }>
             <span class="icon">(icon)</span>
@@ -286,11 +290,7 @@ async fn rail_link(
 }
 
 #[component]
-async fn sidebar_note_row(
-    cx: &Cx,
-    note: &NoteNav,
-    path: &str,
-) -> Result<impl View> {
+async fn sidebar_note_row(cx: &Cx, note: &NoteNav, path: &str) -> Result<impl View> {
     let href = if note.kind == "board" {
         format!("/notes/{}", note.id)
     } else {

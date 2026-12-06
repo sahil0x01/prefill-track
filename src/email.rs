@@ -25,11 +25,7 @@ impl Mailer {
         Self { config, client }
     }
 
-    pub async fn send_password_reset(
-        &self,
-        to: &str,
-        reset_url: &str,
-    ) -> Result<(), MailError> {
+    pub async fn send_password_reset(&self, to: &str, reset_url: &str) -> Result<(), MailError> {
         if self.config.transport == EmailTransport::Log {
             tracing::info!(target: "prefill::email", "password reset for {to}: {reset_url}");
             return Ok(());

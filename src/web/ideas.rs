@@ -89,7 +89,12 @@ pub async fn ideas(cx: &Cx) -> Result<impl View> {
     let section_filter = crate::views::common::query_value(cx, "section");
     let visible: Vec<Idea> = ideas
         .iter()
-        .filter(|idea| section_filter.as_deref().map(|value| idea.section == value).unwrap_or(true))
+        .filter(|idea| {
+            section_filter
+                .as_deref()
+                .map(|value| idea.section == value)
+                .unwrap_or(true)
+        })
         .cloned()
         .collect();
 
@@ -223,18 +228,37 @@ pub async fn ideas(cx: &Cx) -> Result<impl View> {
 pub async fn capture(cx: &Cx, Form(form): Form<IdeaForm>) -> Result<SeeOther> {
     let title = form.title.trim();
     if title.is_empty() {
-        return Ok(see_other(flash_url("/ideas", None, Some("The idea needs a title."))));
+        return Ok(see_other(flash_url(
+            "/ideas",
+            None,
+            Some("The idea needs a title."),
+        )));
     }
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO ideas (user_id, title, body, section) VALUES ($1,$2,$3,$4) RETURNING id",
     )
     .bind(current(cx).id)
     .bind(title.chars().take(300).collect::<String>())
-    .bind(form.body.unwrap_or_default().chars().take(20000).collect::<String>())
+    .bind(
+        form.body
+            .unwrap_or_default()
+            .chars()
+            .take(20000)
+            .collect::<String>(),
+    )
     .bind(section(form.section.as_deref()))
     .fetch_one(pool(cx))
     .await?;
-    log_activity(pool(cx), current(cx).id, "idea.capture", "Captured an idea", title, Some("idea"), Some(id)).await;
+    log_activity(
+        pool(cx),
+        current(cx).id,
+        "idea.capture",
+        "Captured an idea",
+        title,
+        Some("idea"),
+        Some(id),
+    )
+    .await;
     let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), "/ideas");
     Ok(see_other(flash_url(&target, Some("Idea captured"), None)))
 }
@@ -265,7 +289,11 @@ pub async fn promote(cx: &Cx, Form(form): Form<PromoteForm>) -> Result<SeeOther>
             .fetch_optional(pool)
             .await?;
     let Some(record) = idea else {
-        return Ok(see_other(flash_url("/ideas", None, Some("That idea is already promoted."))));
+        return Ok(see_other(flash_url(
+            "/ideas",
+            None,
+            Some("That idea is already promoted."),
+        )));
     };
     match form.to.as_str() {
         "task" => {
@@ -283,8 +311,21 @@ pub async fn promote(cx: &Cx, Form(form): Form<PromoteForm>) -> Result<SeeOther>
                 .bind(task)
                 .execute(pool)
                 .await?;
-            log_activity(pool, user.id, "idea.promote", "Promoted an idea to a task", &record.title, Some("task"), Some(task)).await;
-            Ok(see_other(flash_url("/", Some("Idea promoted to a task"), None)))
+            log_activity(
+                pool,
+                user.id,
+                "idea.promote",
+                "Promoted an idea to a task",
+                &record.title,
+                Some("task"),
+                Some(task),
+            )
+            .await;
+            Ok(see_other(flash_url(
+                "/",
+                Some("Idea promoted to a task"),
+                None,
+            )))
         }
         "project" => {
             let project: Uuid = sqlx::query_scalar(
@@ -301,7 +342,16 @@ pub async fn promote(cx: &Cx, Form(form): Form<PromoteForm>) -> Result<SeeOther>
                 .bind(project)
                 .execute(pool)
                 .await?;
-            log_activity(pool, user.id, "idea.promote", "Promoted an idea to a project", &record.title, Some("project"), Some(project)).await;
+            log_activity(
+                pool,
+                user.id,
+                "idea.promote",
+                "Promoted an idea to a project",
+                &record.title,
+                Some("project"),
+                Some(project),
+            )
+            .await;
             Ok(see_other(format!("/projects/{project}")))
         }
         _ => {
@@ -314,13 +364,24 @@ pub async fn promote(cx: &Cx, Form(form): Form<PromoteForm>) -> Result<SeeOther>
                         .bind(note.id)
                         .execute(pool)
                         .await?;
-                    log_activity(pool, user.id, "idea.promote", "Promoted an idea to a note", &record.title, Some("note"), Some(note.id)).await;
+                    log_activity(
+                        pool,
+                        user.id,
+                        "idea.promote",
+                        "Promoted an idea to a note",
+                        &record.title,
+                        Some("note"),
+                        Some(note.id),
+                    )
+                    .await;
                     Ok(see_other(format!("/notes/{}", note.id)))
                 }
                 Err(_) => Ok(see_other(flash_url(
                     &format!("/ideas"),
                     None,
-                    Some("A note with that title already exists. Edit the idea title and try again."),
+                    Some(
+                        "A note with that title already exists. Edit the idea title and try again.",
+                    ),
                 ))),
             }
         }
