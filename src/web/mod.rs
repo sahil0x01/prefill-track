@@ -1,4 +1,5 @@
 pub mod activity;
+pub mod boards;
 pub mod graph;
 pub mod habits;
 pub mod health;
