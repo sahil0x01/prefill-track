@@ -1,6 +1,9 @@
 pub mod board;
+pub mod exports;
+pub mod imports;
+pub mod journal;
 pub mod markdown;
 pub mod notes;
-pub mod journal;
 pub mod quick_add;
+pub mod reminders;
 pub mod search;

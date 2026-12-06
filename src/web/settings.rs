@@ -14,7 +14,7 @@ use uuid::Uuid;
 use crate::{
     auth::{current, hash_password, verify_password},
     models::Journal,
-    state::{config, pool, state},
+    state::{config, pool},
     views::common::{flash_url, fmt_day_year},
 };
 

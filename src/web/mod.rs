@@ -1,5 +1,6 @@
 pub mod activity;
 pub mod boards;
+pub mod data;
 pub mod graph;
 pub mod habits;
 pub mod health;
@@ -13,6 +14,7 @@ pub mod projects;
 pub mod quick_add;
 pub mod review;
 pub mod search;
+pub mod settings;
 pub mod tasks;
 pub mod today;
 pub mod security;
