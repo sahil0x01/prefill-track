@@ -18,7 +18,7 @@ use crate::{
     models::Note,
     services::{
         board::{render_preview, validate_board},
-        notes::create_note,
+        notes::{create_note, save_board as save_board_note},
     },
     state::pool,
     views::common::{flash_url, query_value, relative_time, today_for, trusted},
@@ -267,22 +267,19 @@ pub async fn get_board(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
 #[route(PUT "/(app)/api/boards/{board_id}")]
 pub async fn save_board(cx: &Cx, Json(payload): Json<BoardPayload>) -> Result<(StatusCode, Json<Value>)> {
     let board = validate_board(payload.board);
-    let objects = board
+    let note = match save_board_note(pool(cx), current(cx).id, board_id(cx)?, board).await {
+        Ok(note) => note,
+        Err(sqlx::Error::RowNotFound) => {
+            return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Board not found." }))));
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let objects = note
+        .board
         .get("objects")
         .and_then(Value::as_array)
         .map(|objects| objects.len())
         .unwrap_or(0);
-    let result = sqlx::query(
-        "UPDATE notes SET board=$3, updated_at=now() WHERE id=$1 AND user_id=$2 AND kind='board'",
-    )
-    .bind(board_id(cx)?)
-    .bind(current(cx).id)
-    .bind(&board)
-    .execute(pool(cx))
-    .await?;
-    if result.rows_affected() == 0 {
-        return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Board not found." }))));
-    }
     Ok((
         StatusCode::OK,
         Json(json!({ "ok": true, "objects": objects, "saved_at": chrono::Utc::now().to_rfc3339() })),

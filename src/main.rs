@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use topcoat::{
     cookie::CookieLayer,
-    router::{Router, RouterBuilderDiscoverExt, RouterBuilderDirectoryExt},
+    router::{Router, RouterBuilderDiscoverExt, RouterBuilderDirectoryExt, TrustedProxies},
 };
 
 mod auth;
@@ -47,6 +47,7 @@ async fn main() {
     let storage = storage::Storage::from_config(&config.storage).await;
     storage.ensure_bucket().await;
     let mailer = email::Mailer::new(config.email.clone());
+    let trusted_proxy = config.trusted_proxy;
     let app_state = state::AppState {
         pool,
         config: Arc::new(config),
@@ -56,12 +57,11 @@ async fn main() {
 
     services::reminders::spawn(app_state.clone());
 
-    let router = Router::builder()
-        .with(app_state)
-        .layer(CookieLayer::new())
-        .discover()
-        .public_dir("./static")
-        .build();
+    let mut builder = Router::builder().with(app_state).layer(CookieLayer::new());
+    if let Some(proxy) = trusted_proxy {
+        builder = builder.trusted_proxies(TrustedProxies::new().networks([proxy]));
+    }
+    let router = builder.discover().public_dir("./static").build();
 
     tracing::info!("prefill listening");
     if let Err(error) = topcoat::start(router).await {

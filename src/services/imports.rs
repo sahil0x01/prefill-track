@@ -10,7 +10,6 @@ use crate::{
         journal::{NewEntry, create_entry, default_journal},
         notes::create_note,
     },
-    views::common::truncate_chars,
 };
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -24,8 +23,6 @@ pub struct ImportReport {
 pub enum ImportError {
     #[error("that file could not be read")]
     BadFile,
-    #[error("unsupported import format")]
-    Unsupported,
     #[error("database error")]
     Database(#[from] sqlx::Error),
     #[error("note error")]
