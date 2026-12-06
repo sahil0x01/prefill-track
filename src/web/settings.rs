@@ -203,7 +203,7 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
                             <label>"Reminders"</label>
                             <div class="value">
                                 <label class="pf-checkline"><input type="checkbox" name="reminders_enabled" value="true" if user.reminders_enabled { checked="true" }>" Evening nudge"</label>
-                                <input class="pf-input" type="time" name="evening_nudge" value=(user.evening_nudge.format("%H:%M").to_string()) aria-label="Evening nudge time" style="max-width:120px">
+                                <input class="pf-input" type="time" name="evening_nudge" value=(user.evening_nudge.map(|time| time.format("%H:%M").to_string()).unwrap_or_else(|| "21:30".to_owned())) aria-label="Evening nudge time" style="max-width:120px">
                             </div>
                         </div>
                         <div class="row between"><span class="hint">"Changes apply on the next page load."</span><button class="pf-btn primary" type="submit">"Save preferences"</button></div>
@@ -268,7 +268,7 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
                     <div class="pf-card-head"><span class="pf-card-title">"Reminders"</span><span class="tiny muted">(if user.reminders_enabled { "on" } else { "off" })</span></div>
                     <div class="pf-grid-2">
                         <div class="stack" style="gap:4px">
-                            <div class="row between small"><span class="muted">"Evening nudge"</span><span>(user.evening_nudge.format("%H:%M").to_string())</span></div>
+                            <div class="row between small"><span class="muted">"Evening nudge"</span><span>(user.evening_nudge.map(|time| time.format("%H:%M").to_string()).unwrap_or_else(|| "21:30".to_owned()))</span></div>
                             <div class="row between small"><span class="muted">"Delivery"</span><span>(if matches!(config(cx).email.transport, crate::config::EmailTransport::Resend) { "Resend email" } else { "log only" })</span></div>
                             <p class="tiny muted">"The worker checks every minute and sends at most one nudge per day when there are unfinished tasks or no journal entry."</p>
                         </div>
