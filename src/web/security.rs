@@ -11,7 +11,13 @@ use crate::state::config;
 
 #[layer("/")]
 pub async fn security_headers(cx: &Cx, body: Body, next: Next<'_>) -> Result<Response> {
-    let mut response = next.run(cx, body).await?;
+    let mut response = match next.run(cx, body).await {
+        Ok(response) => response,
+        Err(error) => {
+            tracing::error!("request failed on {}: {error:?}", topcoat::router::request::uri(cx).path());
+            return Err(error);
+        }
+    };
     let headers = response.headers_mut();
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
