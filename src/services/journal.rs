@@ -30,8 +30,6 @@ pub struct JournalBody {
 pub enum JournalError {
     #[error("journal encryption failed")]
     Crypto,
-    #[error("that journal is locked")]
-    Locked,
     #[error("journal database operation failed")]
     Database(#[from] sqlx::Error),
     #[error("that entry already exists")]
@@ -246,26 +244,6 @@ pub async fn list_entries(
         .into_iter()
         .map(|entry| decrypt_entry(key, entry))
         .collect()
-}
-
-pub async fn search_entries(
-    pool: &PgPool,
-    key: &[u8; 32],
-    user_id: Uuid,
-    query: &str,
-    limit: i64,
-) -> Result<Vec<JournalEntry>, JournalError> {
-    let entries = list_entries(pool, key, user_id, None, None, None, 1000).await?;
-    let query = query.to_lowercase();
-    Ok(entries
-        .into_iter()
-        .filter(|entry| {
-            entry.title.to_lowercase().contains(&query)
-                || entry.body_md.to_lowercase().contains(&query)
-                || entry.tags.iter().any(|tag| tag.to_lowercase().contains(&query))
-        })
-        .take(limit.clamp(1, 100) as usize)
-        .collect())
 }
 
 pub async fn default_journal(pool: &PgPool, user_id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {

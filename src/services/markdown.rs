@@ -8,7 +8,6 @@ use uuid::Uuid;
 pub struct NoteIndexItem {
     pub id: Uuid,
     pub title: String,
-    pub aliases: Vec<String>,
     pub kind: String,
     pub board: Option<serde_json::Value>,
 }
@@ -38,7 +37,6 @@ impl NoteIndex {
             let item = NoteIndexItem {
                 id,
                 title: title.clone(),
-                aliases: aliases.clone(),
                 kind,
                 board,
             };
@@ -458,39 +456,6 @@ pub fn excerpt(markdown: &str, limit: usize) -> String {
     }
 }
 
-pub fn outline(markdown: &str) -> Vec<(u8, String, String)> {
-    let mut items = Vec::new();
-    for line in markdown.lines() {
-        let trimmed = line.trim_start();
-        let hashes = trimmed.chars().take_while(|c| *c == '#').count();
-        if !(1..=4).contains(&hashes) {
-            continue;
-        }
-        let rest = trimmed[hashes..].trim_start();
-        if rest.is_empty() {
-            continue;
-        }
-        let title = strip_html(rest.trim_end_matches('#').trim());
-        if title.is_empty() {
-            continue;
-        }
-        let slug = slugify(&title);
-        items.push((hashes as u8, title, slug));
-    }
-    items
-}
-
-pub fn backlink_targets(markdown: &str) -> Vec<String> {
-    static WIKI_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let regex = WIKI_RE
-        .get_or_init(|| regex::Regex::new(r"\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]").expect("wiki regex"));
-    regex
-        .captures_iter(markdown)
-        .map(|caps| caps[1].trim().to_owned())
-        .filter(|value| !value.is_empty())
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -560,12 +525,9 @@ mod tests {
     }
 
     #[test]
-    fn headings_get_stable_ids_and_outline() {
+    fn headings_get_stable_ids() {
         let rendered = render_with_index("## Memory hierarchy\n\ntext", &NoteIndex::default());
         assert!(rendered.html.contains("id=\"memory-hierarchy\""));
-        let outline = outline("## Memory hierarchy\n### Cache\ntext");
-        assert_eq!(outline.len(), 2);
-        assert_eq!(outline[0].2, "memory-hierarchy");
     }
 
     #[test]

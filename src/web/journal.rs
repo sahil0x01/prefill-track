@@ -663,7 +663,6 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
     .await?;
     let title = record.title.clone();
     let date = record.entry_date;
-    let redirect = format!("/journal/entry/{}", record.id);
 
     Ok(view! {
         <div class="pf-note-shell">

@@ -16,7 +16,7 @@ use crate::{
     models::Idea,
     services::notes::create_note,
     state::pool,
-    views::common::{flash_url, relative_time, today_for, truncate_chars},
+    views::common::{flash_url, relative_time, truncate_chars},
 };
 
 path_param!(idea_id: Uuid else not_found);

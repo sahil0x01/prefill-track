@@ -19,7 +19,7 @@ use crate::{
         },
     },
     state::{config, pool},
-    views::common::{flash_url, fmt_day_year},
+    views::common::{flash_url, fmt_day_year, sanitize_filename},
 };
 
 path_param!(note_id: Uuid else not_found);
@@ -30,7 +30,7 @@ fn attachment_headers(filename: &str, content_type: &str) -> HeaderMap {
     if let Ok(value) = HeaderValue::from_str(content_type) {
         headers.insert(header::CONTENT_TYPE, value);
     }
-    let disposition = format!("attachment; filename=\"{}\"", filename.replace('"', ""));
+    let disposition = format!("attachment; filename=\"{}\"", sanitize_filename(filename));
     if let Ok(value) = HeaderValue::from_str(&disposition) {
         headers.insert(header::CONTENT_DISPOSITION, value);
     }

@@ -373,18 +373,6 @@ pub async fn log_activity(
     }
 }
 
-/// The signed-in user's session, looked up directly for routes outside the app group.
-pub async fn require_session(cx: &Cx, pool: &PgPool) -> Result<(User, Uuid)> {
-    let Some((user, session_id)) = user_from_cookies(cx, pool).await? else {
-        return Err(unauthorized().into());
-    };
-    Ok((user, session_id))
-}
-
-pub fn unauthorized() -> SeeOther {
-    see_other("/login")
-}
-
 #[layer("/(app)")]
 pub async fn require_login(cx: &Cx, body: Body, next: Next<'_>) -> Result<Response> {
     let state = crate::state::state(cx);

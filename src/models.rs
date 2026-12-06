@@ -1,5 +1,5 @@
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 use sqlx::FromRow;
 use uuid::Uuid;
@@ -79,7 +79,6 @@ pub struct Note {
 
 #[derive(Debug, Clone, FromRow)]
 pub struct Task {
-    pub id: Uuid,
     pub project_id: Option<Uuid>,
     pub title: String,
     pub notes: String,
@@ -135,7 +134,6 @@ pub struct Book {
     pub cover_media_id: Option<Uuid>,
     pub started_on: Option<NaiveDate>,
     pub finished_on: Option<NaiveDate>,
-    pub updated_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -205,7 +203,6 @@ pub struct JournalEntry {
 #[derive(Debug, Clone, FromRow)]
 pub struct EncryptedJournalEntry {
     pub id: Uuid,
-    pub user_id: Uuid,
     pub journal_id: Uuid,
     pub entry_date: NaiveDate,
     pub title: String,
@@ -218,7 +215,6 @@ pub struct EncryptedJournalEntry {
     pub tags: Vec<String>,
     pub photo_media_id: Option<Uuid>,
     pub word_count: i32,
-    pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 

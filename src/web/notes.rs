@@ -147,13 +147,7 @@ fn properties_text(value: &Value) -> String {
 }
 
 fn note_excerpt(note: &Note) -> String {
-    let plain = crate::views::common::strip_html(&note.content_html);
-    let value = if plain.trim().is_empty() {
-        note.content_md.clone()
-    } else {
-        plain
-    };
-    truncate_chars(value.trim(), 180)
+    crate::services::markdown::excerpt(&note.content_md, 180)
 }
 
 fn kind_icon(kind: &str) -> &'static str {
@@ -1063,7 +1057,7 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                 <section class="pf-section">
                     <div class="pf-section-head"><div class="pf-section-title">"Daily note template"</div><span class="small muted">(if daily.is_some() { "active" } else { "not set" })</span></div>
                     <div class="pf-card small muted">
-                        if let Some(template) = &daily {
+                        if daily.is_some() {
                             "Each day without a note creates one from “Daily note”. Placeholders {{date}} and {{title}} are replaced."
                         } else {
                             "No template named “Daily note” exists. Create one to control what appears in each new daily note."

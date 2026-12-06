@@ -289,12 +289,7 @@ pub async fn save_search(cx: &Cx, Form(form): Form<SaveSearchForm>) -> Result<Se
     let name = form.name.trim();
     let query = form.query.trim();
     if !name.is_empty() && !query.is_empty() {
-        sqlx::query("INSERT INTO saved_searches (user_id, name, query) VALUES ($1,$2,$3)")
-            .bind(current(cx).id)
-            .bind(name.chars().take(80).collect::<String>())
-            .bind(query.chars().take(500).collect::<String>())
-            .execute(pool(cx))
-            .await?;
+        crate::services::notes::save_search(pool(cx), current(cx).id, name, query).await?;
     }
     Ok(see_other(flash_url(
         &format!("/search?q={}", urlencode(query)),

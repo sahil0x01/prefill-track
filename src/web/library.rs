@@ -407,7 +407,7 @@ pub async fn book_detail(cx: &Cx) -> Result<impl View> {
                                     <span class="tiny muted" style="width:80px">(fmt_day(entry.logged_on))</span>
                                     <span class="pf-badge">(format!("p. {}", entry.page))</span>
                                     <span class="grow small">(entry.note.as_str())</span>
-                                    <span class="tiny muted">(if entry.delta > 0 { (format!("+{}", entry.delta)) } else { String::new() })</span>
+                                    <span class="tiny muted">(if entry.delta > 0 { format!("+{}", entry.delta) } else { String::new() })</span>
                                 </div>
                             }
                         }
