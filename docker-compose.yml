@@ -13,16 +13,18 @@ services:
       object-storage:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://prefill:${POSTGRES_PASSWORD:-prefill-dev}@postgres:5432/prefill
-      JOURNAL_ENCRYPTION_KEY: ${JOURNAL_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      DATABASE_URL: postgres://prefill:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/prefill
+      JOURNAL_ENCRYPTION_KEY: ${JOURNAL_ENCRYPTION_KEY:?set JOURNAL_ENCRYPTION_KEY in .env}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
-      R2_ENDPOINT: http://object-storage:4566
-      R2_REGION: us-east-1
-      R2_BUCKET: prefill
-      R2_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY:-test}
-      R2_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_KEY:-test}
+      R2_ENDPOINT: ${R2_ENDPOINT:-http://object-storage:4566}
+      R2_REGION: ${R2_REGION:-us-east-1}
+      R2_BUCKET: ${R2_BUCKET:-prefill}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-test}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-test}
       UPLOAD_DIR: uploads
+      UPLOAD_MAX_BYTES: ${UPLOAD_MAX_BYTES:-20971520}
+      TRUSTED_PROXY: ${TRUSTED_PROXY:-}
       EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-log}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-prefill <no-reply@example.com>}
@@ -43,7 +45,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: prefill
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prefill-dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: prefill
     volumes:
       - postgres-data:/var/lib/postgresql/data
