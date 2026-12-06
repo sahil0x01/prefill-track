@@ -577,7 +577,7 @@ pub async fn check(cx: &Cx, Form(form): Form<CheckForm>) -> Result<SeeOther> {
 }
 
 #[route(POST "/(app)/habits/{habit_id}/log")]
-pub async fn log(cx: &Cx, Form(form): Form<LogForm>) -> Result<SeeOther> {
+pub async fn log_habit(cx: &Cx, Form(form): Form<LogForm>) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
     let date = parse_date(form.date.as_deref()).unwrap_or_else(|| today_for(user));
