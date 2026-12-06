@@ -60,7 +60,8 @@ The stack is the app, PostgreSQL and a local S3-compatible object store (LocalSt
 
 ```bash
 cp .env.example .env
-# replace JOURNAL_ENCRYPTION_KEY and, for real mail, EMAIL_TRANSPORT=resend + RESEND_API_KEY
+# set POSTGRES_PASSWORD and a fresh JOURNAL_ENCRYPTION_KEY; for real mail,
+# set EMAIL_TRANSPORT=resend and RESEND_API_KEY
 docker compose up -d --build --wait
 curl -fsS http://localhost:3000/health
 docker compose logs -f app
@@ -69,7 +70,7 @@ docker compose down       # add -v to remove the named volumes
 
 The app listens on `localhost:3000`. PostgreSQL and the object store are not published for application use; the object store's S3 endpoint is published on `localhost:4566` only for debugging. Data lives in the `postgres-data`, `object-storage-data` and `uploads` named volumes.
 
-To use Cloudflare R2 instead of the local object store, set `R2_ENDPOINT`, `R2_REGION=auto`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in `.env` and remove/ignore the `object-storage` service. The app creates the bucket if it is missing.
+To use Cloudflare R2 instead of the local object store, set `R2_ENDPOINT`, `R2_REGION=auto`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in `.env`. The bundled `object-storage` container still starts as a dependency but is not used. The app creates the bucket if it is missing.
 
 ## Configuration
 
@@ -78,13 +79,14 @@ Every variable is listed with a harmless placeholder in `.env.example`.
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string (required) |
+| `POSTGRES_PASSWORD` | Password for the bundled PostgreSQL container (Docker only) |
 | `JOURNAL_ENCRYPTION_KEY` | 64 hex chars, AES-256-GCM journal key (required) |
 | `APP_BASE_URL` | Public origin for email links |
 | `SESSION_COOKIE_SECURE` | `true` behind HTTPS |
 | `R2_ENDPOINT`, `R2_REGION`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Object storage |
 | `UPLOAD_DIR`, `UPLOAD_MAX_BYTES` | Local fallback and upload limit |
 | `EMAIL_TRANSPORT`, `RESEND_API_KEY`, `EMAIL_FROM` | `log` or `resend` |
-| `TRUSTED_PROXY` | `1` when behind a trusted reverse proxy |
+| `TRUSTED_PROXY` | IP address of a trusted reverse proxy, for forwarded client IPs |
 
 ## Data and privacy
 
@@ -132,5 +134,7 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 cd frontend && npm run build
 ```
+
+For a running instance, `BASE_URL=http://localhost:3000 scripts/smoke.sh` drives the full product through curl: signup, every major page, task/project/habit/book/idea/inbox/note/board/journal CRUD, autosave APIs, locking, media upload and login. It creates a throwaway account and prints one line per check.
 
 There is no separate JavaScript test runner; the browser layer is exercised through the routes it calls and the Rust tests around the same services.
