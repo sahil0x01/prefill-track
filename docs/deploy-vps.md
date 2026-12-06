@@ -30,7 +30,7 @@ Set at least:
 
 ```dotenv
 POSTGRES_PASSWORD=<random hex>
-DATABASE_URL=postgres://prefill:<same password>@postgres:5432/prefill
+DATABASE_URL=postgres://prefill:<same password>@track-postgres:5432/prefill
 JOURNAL_ENCRYPTION_KEY=<openssl rand -hex 32>
 APP_BASE_URL=https://track.prefill.here
 SESSION_COOKIE_SECURE=true

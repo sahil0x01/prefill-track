@@ -29,7 +29,7 @@ services:
     logging: *logging
     env_file: .env
     depends_on:
-      postgres:
+      track-postgres:
         condition: service_healthy
     expose:
       - "3000"
@@ -46,8 +46,10 @@ services:
       - ALL
 
   # The official image starts as root and drops to `postgres` with setuid, so
-  # it keeps the default capability set. It publishes no ports.
-  postgres:
+  # it keeps the default capability set. It publishes no ports. The name must
+  # not be `postgres`: the app also joins the shared Caddy network, where the
+  # code stack already has a `postgres` service.
+  track-postgres:
     image: postgres:17-alpine
     restart: unless-stopped
     logging: *logging

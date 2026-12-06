@@ -3,7 +3,7 @@
 # Intended for cron on the VPS; keeps 14 daily compressed dumps in /root/backups.
 set -euo pipefail
 
-container="${TRACK_DB_CONTAINER:-prefill-track-prod-postgres-1}"
+container="${TRACK_DB_CONTAINER:-prefill-track-prod-track-postgres-1}"
 dir="${BACKUP_DIR:-/root/backups}"
 days="${BACKUP_DAYS:-14}"
 stamp="$(date +%Y%m%d-%H%M%S)"
