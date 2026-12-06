@@ -804,40 +804,33 @@ pub async fn save_api(
         .as_deref()
         .map(str::trim)
         .filter(|title| !title.is_empty())
+        && title != record.title
     {
-        if title != record.title {
-            match rename_note(pool, user.id, &record, title, user.auto_update_links).await {
-                Ok(_) => {}
-                Err(crate::services::notes::NoteError::DuplicateTitle) => {
-                    return Ok((
-                        StatusCode::CONFLICT,
-                        Json(json!({ "error": "Another note already uses that title." })),
-                    ));
-                }
-                Err(_) => {
-                    return Ok((
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(json!({ "error": "Could not rename the note." })),
-                    ));
-                }
+        match rename_note(pool, user.id, &record, title, user.auto_update_links).await {
+            Ok(_) => {}
+            Err(crate::services::notes::NoteError::DuplicateTitle) => {
+                return Ok((
+                    StatusCode::CONFLICT,
+                    Json(json!({ "error": "Another note already uses that title." })),
+                ));
+            }
+            Err(_) => {
+                return Ok((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({ "error": "Could not rename the note." })),
+                ));
             }
         }
     }
-    let _ = saved;
     let words = word_count(&markdown);
     Ok((
         StatusCode::OK,
         Json(json!({
             "saved_at": Utc::now().to_rfc3339(),
             "word_count": words,
-            "html": saved_html(&markdown),
+            "html": saved.html,
         })),
     ))
-}
-
-fn saved_html(markdown: &str) -> String {
-    let _ = markdown;
-    String::new()
 }
 
 #[route(POST "/(app)/api/notes/{note_id}/title")]
