@@ -576,7 +576,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
 
                 <div class="pf-card flush" style="margin-bottom:16px">
                     <div class="pf-card-row">
-                        <form method="post" action=(format!("/tasks")) class="pf-create-row" style="max-width:none">
+                        <form method="post" action="/tasks" class="pf-create-row" style="max-width:none">
                             <input type="hidden" name="project_id" value=(record.id.to_string())>
                             <input type="hidden" name="redirect" value=(format!("/projects/{}", record.id))>
                             <input name="title" placeholder="Add a task to this project…" aria-label="Task title" required="true" maxlength="500">

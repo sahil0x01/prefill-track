@@ -204,7 +204,7 @@ pub async fn review(cx: &Cx) -> Result<impl View> {
                                 for (date, mood) in &journal_days {
                                     <div class="row between small">
                                         <a href=(format!("/journal?date={}", date.format("%Y-%m-%d")))>(fmt_day(*date))</a>
-                                        <span class="tiny muted">(mood.map(|value| crate::views::common::mood_label(value)).unwrap_or("entry"))</span>
+                                        <span class="tiny muted">(mood.map(crate::views::common::mood_label).unwrap_or("entry"))</span>
                                     </div>
                                 }
                             </div>

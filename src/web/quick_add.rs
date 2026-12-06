@@ -35,12 +35,12 @@ fn referer_path(cx: &Cx) -> String {
         .get(header::REFERER)
         .and_then(|value| value.to_str().ok())
         .unwrap_or("");
-    if let Some(rest) = referer.split("://").nth(1) {
-        if let Some((_host, path)) = rest.split_once('/') {
-            let path = format!("/{path}");
-            if path.starts_with('/') && !path.starts_with("//") {
-                return path;
-            }
+    if let Some(rest) = referer.split("://").nth(1)
+        && let Some((_host, path)) = rest.split_once('/')
+    {
+        let path = format!("/{path}");
+        if path.starts_with('/') && !path.starts_with("//") {
+            return path;
         }
     }
     "/".to_owned()
