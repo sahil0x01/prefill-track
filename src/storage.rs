@@ -1,3 +1,5 @@
+use std::path::{Path, PathBuf};
+
 use aws_sdk_s3::{
     Client,
     config::{BehaviorVersion, Credentials, Region},
@@ -10,6 +12,7 @@ use crate::config::StorageConfig;
 pub struct Storage {
     client: Option<Client>,
     bucket: Option<String>,
+    local_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -18,6 +21,8 @@ pub enum StorageError {
     NotConfigured,
     #[error("file storage request failed")]
     Request,
+    #[error("file storage is not available")]
+    Unavailable,
 }
 
 impl Storage {
@@ -26,6 +31,7 @@ impl Storage {
             return Self {
                 client: None,
                 bucket: None,
+                local_dir: Some(config.local_dir.clone()),
             };
         }
         let endpoint = config.endpoint.clone();
@@ -49,11 +55,22 @@ impl Storage {
         Self {
             client: Some(client),
             bucket: config.bucket.clone(),
+            local_dir: None,
         }
     }
 
     pub fn configured(&self) -> bool {
-        self.client.is_some() && self.bucket.is_some()
+        (self.client.is_some() && self.bucket.is_some()) || self.local_dir.is_some()
+    }
+
+    fn local_path(&self, key: &str) -> Result<PathBuf, StorageError> {
+        if !valid_key(key) {
+            return Err(StorageError::Request);
+        }
+        let Some(dir) = &self.local_dir else {
+            return Err(StorageError::NotConfigured);
+        };
+        Ok(dir.join(Path::new(key)))
     }
 
     pub async fn put(
@@ -62,51 +79,82 @@ impl Storage {
         content_type: &str,
         bytes: Vec<u8>,
     ) -> Result<(), StorageError> {
-        let (Some(client), Some(bucket)) = (&self.client, &self.bucket) else {
-            return Err(StorageError::NotConfigured);
-        };
-        client
-            .put_object()
-            .bucket(bucket)
-            .key(key)
-            .content_type(content_type)
-            .body(ByteStream::from(bytes))
-            .send()
-            .await
-            .map_err(|error| {
-                tracing::error!("object storage upload failed: {error}");
-                StorageError::Request
+        if let (Some(client), Some(bucket)) = (&self.client, &self.bucket) {
+            client
+                .put_object()
+                .bucket(bucket)
+                .key(key)
+                .content_type(content_type)
+                .body(ByteStream::from(bytes))
+                .send()
+                .await
+                .map_err(|error| {
+                    tracing::error!("object storage upload failed: {error}");
+                    StorageError::Request
+                })?;
+            return Ok(());
+        }
+        let path = self.local_path(key)?;
+        if let Some(parent) = path.parent() {
+            tokio::fs::create_dir_all(parent).await.map_err(|error| {
+                tracing::error!("local upload directory failed: {error}");
+                StorageError::Unavailable
             })?;
-        Ok(())
+        }
+        tokio::fs::write(&path, bytes).await.map_err(|error| {
+            tracing::error!("local upload write failed: {error}");
+            StorageError::Unavailable
+        })
     }
 
     pub async fn get(&self, key: &str) -> Result<Vec<u8>, StorageError> {
-        let (Some(client), Some(bucket)) = (&self.client, &self.bucket) else {
-            return Err(StorageError::NotConfigured);
-        };
-        let output = client
-            .get_object()
-            .bucket(bucket)
-            .key(key)
-            .send()
-            .await
-            .map_err(|error| {
-                tracing::error!("object storage download failed: {error}");
+        if let (Some(client), Some(bucket)) = (&self.client, &self.bucket) {
+            let output = client
+                .get_object()
+                .bucket(bucket)
+                .key(key)
+                .send()
+                .await
+                .map_err(|error| {
+                    tracing::error!("object storage download failed: {error}");
+                    StorageError::Request
+                })?;
+            let data = output.body.collect().await.map_err(|error| {
+                tracing::error!("object storage body failed: {error}");
                 StorageError::Request
             })?;
-        let data = output.body.collect().await.map_err(|error| {
-            tracing::error!("object storage body failed: {error}");
-            StorageError::Request
-        })?;
-        Ok(data.into_bytes().to_vec())
+            return Ok(data.into_bytes().to_vec());
+        }
+        let path = self.local_path(key)?;
+        tokio::fs::read(&path).await.map_err(|error| {
+            tracing::error!("local upload read failed: {error}");
+            StorageError::Unavailable
+        })
     }
 
     pub async fn delete(&self, key: &str) {
-        let (Some(client), Some(bucket)) = (&self.client, &self.bucket) else {
+        if let (Some(client), Some(bucket)) = (&self.client, &self.bucket) {
+            if let Err(error) = client.delete_object().bucket(bucket).key(key).send().await {
+                tracing::warn!("object storage delete failed: {error}");
+            }
             return;
-        };
-        if let Err(error) = client.delete_object().bucket(bucket).key(key).send().await {
-            tracing::warn!("object storage delete failed: {error}");
+        }
+        if let Ok(path) = self.local_path(key) {
+            if let Err(error) = tokio::fs::remove_file(&path).await {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    tracing::warn!("local upload delete failed: {error}");
+                }
+            }
         }
     }
+}
+
+fn valid_key(key: &str) -> bool {
+    !key.is_empty()
+        && key.len() <= 1024
+        && !key.starts_with('/')
+        && !key.contains("..")
+        && key
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '/' | '-' | '_' | '.'))
 }

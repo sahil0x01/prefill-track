@@ -35,13 +35,27 @@ pub enum EmailTransport {
     Resend,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct StorageConfig {
     pub endpoint: Option<String>,
     pub region: String,
     pub bucket: Option<String>,
     pub access_key_id: Option<String>,
     pub secret_access_key: Option<String>,
+    pub local_dir: std::path::PathBuf,
+}
+
+impl Default for StorageConfig {
+    fn default() -> Self {
+        Self {
+            endpoint: None,
+            region: String::new(),
+            bucket: None,
+            access_key_id: None,
+            secret_access_key: None,
+            local_dir: std::path::PathBuf::from("uploads"),
+        }
+    }
 }
 
 impl StorageConfig {
@@ -118,6 +132,11 @@ impl Config {
                 bucket,
                 access_key_id,
                 secret_access_key,
+                local_dir: env::var("UPLOAD_DIR")
+                    .ok()
+                    .filter(|value| !value.trim().is_empty())
+                    .map(std::path::PathBuf::from)
+                    .unwrap_or_else(|| std::path::PathBuf::from("uploads")),
             },
             upload_max_bytes,
             trusted_proxy,
