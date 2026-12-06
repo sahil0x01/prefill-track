@@ -128,7 +128,7 @@ fn month_grid(
         let _ = today;
         date += Duration::days(1);
     }
-    while cells.len() % 7 != 0 || cells.len() < 35 {
+    while !cells.len().is_multiple_of(7) || cells.len() < 35 {
         cells.push(None);
     }
     cells

@@ -356,19 +356,17 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
                         Some(note.id),
                     )
                     .await;
-                    return Ok(see_other(flash_url(
+                    Ok(see_other(flash_url(
                         &format!("/notes/{}", note.id),
                         Some("Turned into a note"),
                         None,
-                    )));
+                    )))
                 }
-                Err(error) => {
-                    return Ok(see_other(flash_url(
-                        "/inbox",
-                        None,
-                        Some(&format!("Could not make a note: {error}. Rename it first.")),
-                    )));
-                }
+                Err(error) => Ok(see_other(flash_url(
+                    "/inbox",
+                    None,
+                    Some(&format!("Could not make a note: {error}. Rename it first.")),
+                ))),
             }
         }
         "idea" => {
@@ -391,11 +389,11 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
                 Some(idea_id),
             )
             .await;
-            return Ok(see_other(flash_url(
+            Ok(see_other(flash_url(
                 "/ideas",
                 Some("Saved as an idea"),
                 None,
-            )));
+            )))
         }
         _ => {
             let project_id = parse_uuid(form.project_id.as_deref());
@@ -455,11 +453,11 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
                 Some(project) => format!("/projects/{project}"),
                 None => "/inbox".to_owned(),
             };
-            return Ok(see_other(flash_url(
+            Ok(see_other(flash_url(
                 &destination,
                 Some("Turned into a task"),
                 None,
-            )));
+            )))
         }
     }
 }

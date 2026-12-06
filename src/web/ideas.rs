@@ -377,7 +377,7 @@ pub async fn promote(cx: &Cx, Form(form): Form<PromoteForm>) -> Result<SeeOther>
                     Ok(see_other(format!("/notes/{}", note.id)))
                 }
                 Err(_) => Ok(see_other(flash_url(
-                    &format!("/ideas"),
+                    "/ideas",
                     None,
                     Some(
                         "A note with that title already exists. Edit the idea title and try again.",
