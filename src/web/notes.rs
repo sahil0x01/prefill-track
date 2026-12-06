@@ -183,7 +183,7 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
     .bind(user.id)
     .fetch_all(pool)
     .await?;
-    let daily_today: Option<Uuid> = sqlx::query_scalar(
+    let daily_note_today: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2",
     )
     .bind(user.id)
@@ -265,8 +265,8 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                         </select>
                         <button type="submit">"Create"</button>
                     </form>
-                    <a class="pf-btn ghost" href=(match daily_today { Some(id) => format!("/notes/{id}"), None => "/daily".to_owned() })>
-                        <span class="icon icon-sm">"today"</span>(if daily_today.is_some() { "Today's daily note" } else { "Open daily note" })
+                    <a class="pf-btn ghost" href=(match daily_note_today { Some(id) => format!("/notes/{id}"), None => "/daily".to_owned() })>
+                        <span class="icon icon-sm">"today"</span>(if daily_note_today.is_some() { "Today's daily note" } else { "Open daily note" })
                     </a>
                 </div>
 
@@ -583,7 +583,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                 </div>
 
                 <div class="pf-note-wrap" data-editor="note" data-note-id=(record.id.to_string()) data-save-url=(format!("/api/notes/{}", record.id)) data-mode=(mode.as_str()) data-spellcheck=(if user.spellcheck { "true" } else { "false" })>
-                    <textarea data-initial-html hidden="true">(record.content_html.as_str())</textarea>
+                    <textarea data-initial-html="true" hidden="true">(record.content_html.as_str())</textarea>
                     <div class="pf-note-headline">
                         <input class="pf-note-title-input" data-note-title value=(record.title.as_str()) maxlength="200" aria-label="Note title">
                         <div class="row wrap" style="gap:6px">
@@ -1033,7 +1033,7 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                     <div class="pf-actions"><a class="pf-btn primary" href="/notes/new?kind=template"><span class="icon icon-sm">"add"</span>"New template"</a></div>
                 </div>
 
-                if templates.is_empty() {
+                if template_list.is_empty() {
                     <div class="pf-empty page">
                         <span class="icon icon-lg muted">"content_copy"</span>
                         <div class="pf-empty-title">"No templates yet"</div>
@@ -1042,7 +1042,7 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                     </div>
                 } else {
                     <div class="pf-grid-2">
-                        for entry in &templates {
+                        for entry in &template_list {
                             <div class="pf-card stack" style="gap:8px">
                                 <div class="row between"><strong>(entry.title.as_str())</strong><span class="pf-badge">"template"</span></div>
                                 <p class="small muted" style="margin:0;min-height:2.6em">(note_excerpt(entry))</p>
@@ -1075,7 +1075,7 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                 </section>
             </div>
             <aside class="pf-context">
-                <div class="pf-context-head"><span>"TEMPLATES"</span><span class="tiny muted">(templates.len())</span></div>
+                <div class="pf-context-head"><span>"TEMPLATES"</span><span class="tiny muted">(template_list.len())</span></div>
                 <div class="pf-context-section"><h3>"Good templates"</h3><div class="pf-card compact small muted">"A daily note with three questions. A meeting note with attendees and decisions. A book note with quotes and takeaways."</div></div>
                 <div class="pf-context-section"><h3>"Shortcuts"</h3><div class="pf-card compact stack" style="gap:6px"><a href="/notes" class="row small"><span class="icon icon-sm">"description"</span>"All notes"</a><a href="/daily" class="row small"><span class="icon icon-sm">"today"</span>"Today's daily note"</a></div></div>
             </aside>
