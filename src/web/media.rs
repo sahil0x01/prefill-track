@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::{
     auth::{current, log_activity},
-    models::MediaItem,
+    models::Media,
     state::{config, pool, state},
     views::common::{flash_url, fmt_day_year, query_value, truncate_chars},
 };
@@ -196,7 +196,7 @@ pub async fn upload(cx: &Cx, mut multipart: Multipart) -> Result<(StatusCode, Js
 #[route(GET "/(app)/media/{media_id}")]
 pub async fn serve(cx: &Cx) -> Result<(HeaderMap, Vec<u8>)> {
     let user = current(cx);
-    let item: Option<MediaItem> =
+    let item: Option<Media> =
         sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
             .bind(media_id(cx)?)
             .bind(user.id)
@@ -219,7 +219,7 @@ pub async fn serve(cx: &Cx) -> Result<(HeaderMap, Vec<u8>)> {
 #[route(POST "/(app)/media/{media_id}/delete")]
 pub async fn delete(cx: &Cx, _form: topcoat::router::content::Form<DeleteForm>) -> Result<SeeOther> {
     let user = current(cx);
-    let item: Option<MediaItem> =
+    let item: Option<Media> =
         sqlx::query_as("SELECT * FROM media WHERE id=$1 AND user_id=$2")
             .bind(media_id(cx)?)
             .bind(user.id)
@@ -241,13 +241,13 @@ pub async fn files(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
     let purpose_filter = query_value(cx, "purpose").unwrap_or_default();
-    let files: Vec<MediaItem> = sqlx::query_as(
+    let files: Vec<Media> = sqlx::query_as(
         "SELECT * FROM media WHERE user_id=$1 ORDER BY created_at DESC LIMIT 400",
     )
     .bind(user.id)
     .fetch_all(pool)
     .await?;
-    let visible: Vec<MediaItem> = files
+    let visible: Vec<Media> = files
         .iter()
         .filter(|item| purpose_filter.is_empty() || item.purpose == purpose_filter)
         .cloned()
