@@ -28,9 +28,7 @@ use crate::{
 
 #[derive(Debug, FromRow)]
 struct DailyNote {
-    id: Uuid,
     title: String,
-    updated_at: DateTime<Utc>,
 }
 
 #[page("/(app)")]
@@ -102,8 +100,7 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
 
     let books: Vec<BookDisplay> = sqlx::query_as(
         "SELECT b.*,
-            COALESCE((SELECT max(page) FROM book_progress bp WHERE bp.book_id=b.id), 0) AS current_page,
-            (SELECT count(*) FROM book_progress bp WHERE bp.book_id=b.id) AS progress_count
+            COALESCE((SELECT max(page) FROM book_progress bp WHERE bp.book_id=b.id), 0) AS current_page
          FROM books b WHERE b.user_id=$1 AND b.status='reading'
          ORDER BY b.updated_at DESC LIMIT 4",
     )
@@ -141,7 +138,7 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
     let prompt = prompt_for(today);
 
     let daily_note: Option<DailyNote> = sqlx::query_as(
-        "SELECT id, title, updated_at FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2 LIMIT 1",
+        "SELECT title FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2 LIMIT 1",
     )
     .bind(user.id)
     .bind(today)

@@ -227,16 +227,6 @@ pub fn breadcrumb(path: &str) -> (&'static str, String) {
     }
 }
 
-pub fn is_active(path: &str, href: &str, exact: bool) -> bool {
-    if exact {
-        path == href
-    } else if href == "/" {
-        path == "/"
-    } else {
-        path == href || path.starts_with(&format!("{href}/"))
-    }
-}
-
 pub fn query_flash(cx: &Cx) -> (Option<String>, Option<String>) {
     #[derive(Deserialize, Default)]
     struct Flash {

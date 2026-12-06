@@ -6,7 +6,7 @@ use topcoat::{
     cookie::{Cookie, Cookies, SameSite, cookies, time::Duration as CookieDuration},
     router::{
         Body, Next,
-        error::{SeeOther, see_other},
+        error::see_other,
         layer,
         request::{self, headers},
         response::{IntoResponse, Response},
