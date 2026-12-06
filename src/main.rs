@@ -45,6 +45,7 @@ async fn main() {
         }
     };
     let storage = storage::Storage::from_config(&config.storage).await;
+    storage.ensure_bucket().await;
     let mailer = email::Mailer::new(config.email.clone());
     let app_state = state::AppState {
         pool,

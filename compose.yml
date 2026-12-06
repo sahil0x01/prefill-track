@@ -1,0 +1,77 @@
+name: prefill
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: prefill:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      object-storage:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://prefill:${POSTGRES_PASSWORD:-prefill-dev}@postgres:5432/prefill
+      JOURNAL_ENCRYPTION_KEY: ${JOURNAL_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      R2_ENDPOINT: http://object-storage:4566
+      R2_REGION: us-east-1
+      R2_BUCKET: prefill
+      R2_ACCESS_KEY_ID: ${OBJECT_STORAGE_ACCESS_KEY:-test}
+      R2_SECRET_ACCESS_KEY: ${OBJECT_STORAGE_SECRET_KEY:-test}
+      UPLOAD_DIR: uploads
+      EMAIL_TRANSPORT: ${EMAIL_TRANSPORT:-log}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-prefill <no-reply@example.com>}
+      RUST_LOG: ${RUST_LOG:-prefill=info,topcoat=warn}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: prefill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prefill-dev}
+      POSTGRES_DB: prefill
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prefill -d prefill"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  object-storage:
+    image: localstack/localstack:4.9.0
+    restart: unless-stopped
+    environment:
+      SERVICES: s3
+      PERSISTENCE: "1"
+      AWS_DEFAULT_REGION: us-east-1
+    volumes:
+      - object-storage-data:/var/lib/localstack
+    ports:
+      - "${OBJECT_STORAGE_PORT:-4566}:4566"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4566/_localstack/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  postgres-data:
+  object-storage-data:
+  uploads:
