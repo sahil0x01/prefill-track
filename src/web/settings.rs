@@ -97,7 +97,7 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
         Some(date) => fmt_day_year(date.date_naive()),
         None => "never".to_owned(),
     };
-    let storage_ready = state(cx).storage.configured();
+    let storage_ready = config(cx).storage.configured();
     let journal_ready = config(cx).journal_key != [0; 32];
     let max_mb = config(cx).upload_max_bytes / (1024 * 1024);
 
@@ -269,7 +269,7 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
                     <div class="pf-grid-2">
                         <div class="stack" style="gap:4px">
                             <div class="row between small"><span class="muted">"Evening nudge"</span><span>(user.evening_nudge.format("%H:%M").to_string())</span></div>
-                            <div class="row between small"><span class="muted">"Delivery"</span><span>(if config(cx).email.configured() { "Resend email" } else { "log only" })</span></div>
+                            <div class="row between small"><span class="muted">"Delivery"</span><span>(if matches!(config(cx).email.transport, crate::config::EmailTransport::Resend) { "Resend email" } else { "log only" })</span></div>
                             <p class="tiny muted">"The worker checks every minute and sends at most one nudge per day when there are unfinished tasks or no journal entry."</p>
                         </div>
                         <div class="stack" style="gap:4px">
@@ -455,7 +455,7 @@ pub async fn change_password(cx: &Cx, Form(form): Form<PasswordForm>) -> Result<
         return Ok(see_other(flash_url("/settings", None, Some("The new passwords do not match."))));
     }
     let hash = hash_password(&form.new_password)
-        .map_err(|_| topcoat::router::error::internal_server_error())?;
+        .map_err(|_| topcoat::router::error::internal_server_error(std::io::Error::other("password hashing failed")))?;
     sqlx::query("UPDATE users SET password_hash=$2, updated_at=now() WHERE id=$1")
         .bind(user.id)
         .bind(hash)
