@@ -45,6 +45,8 @@ services:
     cap_drop:
       - ALL
 
+  # The official image starts as root and drops to `postgres` with setuid, so
+  # it keeps the default capability set. It publishes no ports.
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
@@ -62,8 +64,6 @@ services:
       retries: 20
     security_opt:
       - no-new-privileges:true
-    cap_drop:
-      - ALL
 
 volumes:
   postgres-data:
