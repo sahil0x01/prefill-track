@@ -19,7 +19,7 @@ use crate::{
     models::ActivityEvent,
     state::pool,
     views::{
-        common::{fmt_day, fmt_day_year, today_for},
+        common::{flash_url, fmt_day, fmt_day_year, today_for},
         widgets::{heatmap, heatmap_cells},
     },
 };
@@ -82,9 +82,10 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
         .fetch_all(pool)
         .await?
     };
-    let in_range: Vec<&ActivityEvent> = events
+    let in_range: Vec<ActivityEvent> = events
         .iter()
         .filter(|event| event.occurred_at >= cutoff)
+        .cloned()
         .collect();
     let counts_by_date: HashMap<chrono::NaiveDate, i64> = {
         let mut map = HashMap::new();
@@ -94,16 +95,16 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
         map
     };
     let cells = heatmap_cells(today_for(user), &counts_by_date, 26);
-    let mut days: Vec<(chrono::NaiveDate, Vec<&ActivityEvent>)> = Vec::new();
+    let mut days: Vec<(chrono::NaiveDate, Vec<ActivityEvent>)> = Vec::new();
     for event in &in_range {
         let date = local_date(event, &user.timezone);
         if let Some((last, items)) = days.last_mut() {
             if *last == date {
-                items.push(event);
+                items.push(event.clone());
                 continue;
             }
         }
-        days.push((date, vec![*event]));
+        days.push((date, vec![event.clone()]));
     }
     let kinds: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT split_part(kind, '.', 1) FROM activity_events WHERE user_id=$1 ORDER BY 1",
@@ -147,7 +148,7 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(total_week)</span><span class="label">"Last 7 days"</span></div></div>
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(in_range.len())</span><span class="label">(format!("In {} days", range))</span></div></div>
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">
-                        if let Some((date, count)) = busiest { (format!("{} · {}", count, fmt_day(date))) } else { "—".to_owned() }
+                        if let Some((date, count)) = busiest { (format!("{} · {}", count, fmt_day(date))) } else { ("—".to_owned()) }
                     </span><span class="label">"Busiest day"</span></div></div>
                 </div>
 
