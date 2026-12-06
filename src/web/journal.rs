@@ -21,7 +21,7 @@ use crate::{
     },
     models::{Journal, JournalEntry, Media},
     services::journal::{
-        NewEntry, create_entry, default_journal, encrypt_body, is_unlocked, list_entries,
+        NewEntry, create_entry, default_journal, is_unlocked, list_entries,
         lock, load_entry, prompt_for, save_entry, unlock,
     },
     state::{config, pool},
@@ -229,7 +229,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
     } else {
         Vec::new()
     };
-    let todays_entry = entries.iter().find(|entry| entry.entry_date == today);
+    let todays_entry = entries.iter().find(|entry| entry.entry_date == today).cloned();
     let dates: Vec<NaiveDate> = entries.iter().map(|entry| entry.entry_date).collect();
     let streak = streak_for_dates(today, &dates);
     let total_words: i64 = entries.iter().map(|entry| i64::from(entry.word_count)).sum();
@@ -255,7 +255,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
         NaiveDate::from_ymd_opt(month.year(), month.month() + 1, 1)
     }
     .unwrap_or(month);
-    let on_this_day: Vec<&JournalEntry> = entries
+    let on_this_day: Vec<JournalEntry> = entries
         .iter()
         .filter(|entry| {
             entry.entry_date.month() == today.month()
@@ -263,6 +263,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
                 && entry.entry_date != today
         })
         .take(5)
+        .cloned()
         .collect();
     let now = Utc::now();
     let mood_counts: HashMap<i16, i64> = {
@@ -307,7 +308,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
                         </form>
                     </div>
                 } else {
-                    if let Some(entry) = todays_entry {
+                    if let Some(entry) = &todays_entry {
                         <section class="pf-card today" style="margin-bottom:18px">
                             <div class="pf-card-head">
                                 <span class="pf-card-title">"Today · "(fmt_long_date(today))</span>
@@ -561,7 +562,7 @@ pub async fn new_entry_page(cx: &Cx) -> Result<SeeOther> {
 
 #[route(POST "/(app)/journal/{journal_id}/today")]
 pub async fn today_entry(cx: &Cx) -> Result<SeeOther> {
-    create_and_redirect(cx, journal_id(cx)?, today_for(current(cx))).await
+    create_and_redirect(cx, *journal_id(cx)?, today_for(current(cx))).await
 }
 
 #[route(POST "/(app)/journal/{journal_id}/new")]
@@ -571,7 +572,7 @@ pub async fn new_entry(cx: &Cx, Form(form): Form<NewEntryForm>) -> Result<SeeOth
         .as_deref()
         .and_then(|value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok())
         .unwrap_or_else(|| today_for(current(cx)));
-    create_and_redirect(cx, journal_id(cx)?, date).await
+    create_and_redirect(cx, *journal_id(cx)?, date).await
 }
 
 async fn create_and_redirect(cx: &Cx, journal: Uuid, date: NaiveDate) -> Result<SeeOther> {
@@ -1085,7 +1086,7 @@ pub async fn unlock_journal(cx: &Cx, Form(form): Form<UnlockForm>) -> Result<See
 #[route(POST "/(app)/journal/{journal_id}/lock")]
 pub async fn lock_journal(cx: &Cx) -> Result<SeeOther> {
     let user = current(cx);
-    lock(pool(cx), user.id, journal_id(cx)?, session_id(cx)).await?;
+    lock(pool(cx), user.id, *journal_id(cx)?, session_id(cx)).await?;
     Ok(see_other(flash_url(
         &format!("/journal/{}", journal_id(cx)?),
         Some("Journal locked"),
@@ -1114,9 +1115,4 @@ pub async fn delete_journal(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<See
         .execute(pool)
         .await?;
     Ok(see_other(flash_url("/journal/setup", Some("Journal deleted"), None)))
-}
-
-#[allow(dead_code)]
-fn encrypt_preview(key: &[u8; 32], html: &str, md: &str) {
-    let _ = encrypt_body(key, html, md);
 }
