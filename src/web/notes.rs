@@ -585,7 +585,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                 <div class="pf-note-wrap" data-editor="note" data-note-id=(record.id.to_string()) data-save-url=(format!("/api/notes/{}", record.id)) data-mode=(mode.as_str()) data-spellcheck=(if user.spellcheck { "true" } else { "false" })>
                     <textarea data-initial-html="true" hidden="true">(record.content_html.as_str())</textarea>
                     <div class="pf-note-headline">
-                        <input class="pf-note-title-input" data-note-title value=(record.title.as_str()) maxlength="200" aria-label="Note title">
+                        <input class="pf-note-title-input" data-note-title="true" value=(record.title.as_str()) maxlength="200" aria-label="Note title">
                         <div class="row wrap" style="gap:6px">
                             <span class="pf-badge">(record.kind.as_str())</span>
                             if record.is_pinned { <span class="pf-badge accent">"pinned"</span> }
@@ -623,18 +623,18 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                     if mode == "source" {
                         <div class="pf-source-editor">
                             <div class="pf-line-numbers" data-line-numbers="true">"1"</div>
-                            <textarea data-source-editor spellcheck="false" aria-label="Markdown source">(record.content_md.as_str())</textarea>
+                            <textarea data-source-editor="true" spellcheck="false" aria-label="Markdown source">(record.content_md.as_str())</textarea>
                             <div class="pf-source-preview" data-source-preview="true"></div>
                         </div>
-                        <div class="pf-editor-foot"><span data-editor-count>(format!("{words} words"))</span><span class="tiny muted">"Markdown source · saved automatically"</span></div>
+                        <div class="pf-editor-foot"><span data-editor-count="true">(format!("{words} words"))</span><span class="tiny muted">"Markdown source · saved automatically"</span></div>
                     } else if mode == "reading" {
                         <article class="pf-note-reading" data-note-reading="true">
                             <div class="pf-reading-body">(trusted(record.content_html.clone()))</div>
-                            <div class="pf-editor-foot"><span data-editor-count>(format!("{words} words"))</span><a href=(format!("/notes/{}?mode=live", record.id))>"Edit"</a></div>
+                            <div class="pf-editor-foot"><span data-editor-count="true">(format!("{words} words"))</span><a href=(format!("/notes/{}?mode=live", record.id))>"Edit"</a></div>
                         </article>
                     } else {
                         <div class="pf-tiptap" data-tiptap="true"></div>
-                        <div class="pf-editor-foot"><span data-editor-count>(format!("{words} words"))</span><span class="tiny muted">"Autosaves while you type · ⌘S now"</span></div>
+                        <div class="pf-editor-foot"><span data-editor-count="true">(format!("{words} words"))</span><span class="tiny muted">"Autosaves while you type · ⌘S now"</span></div>
                     }
                 </div>
 
