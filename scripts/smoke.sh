@@ -105,6 +105,20 @@ if [ -n "$NID" ]; then
   req GET "/api/notes/$NID/preview" "" 200 "backlinks"
   req POST "/notes/$NID/meta" "tags=smoke,test&aliases=sm&status=active" 303
   req GET "/notes/$NID" "" 200 "/dist/editor.js"
+  page=$(curl -sS -b "$JAR" "$BASE/notes/$NID")
+  if printf '%s' "$page" | grep -qF '[[Smoke note]]'; then
+    pass "backlinks hint renders note title"
+  else
+    fail "backlinks hint missing [[Smoke note]]"
+  fi
+  if printf '%s' "$page" | grep -qF 'record.title.as_str'; then
+    fail "backlinks hint leaks Rust source"
+  else
+    pass "backlinks hint has no Rust source"
+  fi
+  ids=$(printf '%s' "$page" | grep -o 'id="pf-save-state"' | wc -l | tr -d ' ')
+  [ "$ids" = "1" ] && pass "single pf-save-state id" || fail "pf-save-state id count: $ids"
+  printf '%s' "$page" | grep -qF 'data-save-state="true"' && pass "note has local save state" || fail "note missing local save state"
 fi
 req POST /notes "title=Second+note&kind=note" 303
 req POST /folders "name=Research" 303
@@ -117,6 +131,10 @@ req GET "/api/picker" "" 200 "Smoke"
 
 BOARD=$(idof "$(loc POST /boards "title=Smoke+board")")
 [ -n "$BOARD" ] && req GET "/boards/$BOARD" "" 200 "Smoke board" || fail "create board redirect"
+req GET /boards "" 200 'data-page-title="Whiteboards"'
+[ -n "$BOARD" ] && req GET "/boards/$BOARD" "" 200 'data-page-title="Board"'
+req GET /activity "" 200 'data-page-title="Activity"'
+req GET /files "" 200 'data-page-title="Files"'
 if [ -n "$BOARD" ]; then
   json GET "/api/boards/$BOARD" "" 200 "objects"
   json PUT "/api/boards/$BOARD" '{"board":{"version":1,"objects":[{"id":"n1","type":"text","x":10,"y":10,"width":160,"height":40,"text":"smoke board text"}],"edges":[]}}' 200 '"ok":true'

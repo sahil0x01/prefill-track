@@ -21,10 +21,12 @@ const debounce = (fn, wait = 700) => {
 };
 
 function setSaveState(state, text) {
-  const el = $("#pf-save-state");
-  if (!el) return;
-  el.className = `pf-save-state ${state || ""}`.trim();
-  el.textContent = text || "ready";
+  for (const el of $$("[data-save-state], #pf-save-state")) {
+    el.className = `pf-save-state ${state || ""}`.trim();
+    el.textContent = text || "ready";
+    if (state) el.dataset.state = state;
+    else delete el.dataset.state;
+  }
 }
 function toast(message, error = false) {
   if (window.prefillToast) window.prefillToast(message, { error });

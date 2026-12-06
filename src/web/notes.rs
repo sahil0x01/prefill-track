@@ -590,7 +590,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                         <a href=(format!("/notes/{}?mode=reading", record.id)) class=(if mode == "reading" { "active" } else { "" })>"Reading"</a>
                     </div>
                     <div class="row" style="gap:6px;margin-left:auto">
-                        <span class="pf-save-state" id="pf-save-state">"ready"</span>
+                        <span class="pf-save-state" data-save-state="true">"ready"</span>
                         <span class="tiny muted" id="pf-word-count">(format!("{} words", words))</span>
                     </div>
                 </div>
@@ -697,7 +697,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                     <section class="pf-card">
                         <div class="pf-card-head"><span class="pf-card-title">"Backlinks"</span><span class="tiny muted">(backlinks.len())</span></div>
                         if backlinks.is_empty() {
-                            <p class="small muted" style="margin:0">"No notes link here yet. Mention this title as [[(record.title.as_str())]] in another note."</p>
+                            <p class="small muted" style="margin:0">(format!("No notes link here yet. Mention this title as [[{}]] in another note.", record.title.as_str()))</p>
                         } else {
                             <div class="stack" style="gap:4px">
                                 for link in &backlinks {

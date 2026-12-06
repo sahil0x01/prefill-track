@@ -696,7 +696,7 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
                             <a class="pf-btn ghost icon-only sm" href=(format!("/journal/entry/{next_id}")) title=(fmt_day(next_date)) aria-label="Next entry"><span class="icon icon-sm">"chevron_right"</span></a>
                         }
                     </div>
-                    <div class="row" style="gap:6px;margin-left:auto"><span class="pf-save-state" id="pf-save-state">"ready"</span><span class="tiny muted" id="pf-word-count">(format!("{} words", record.word_count))</span></div>
+                    <div class="row" style="gap:6px;margin-left:auto"><span class="pf-save-state" data-save-state="true">"ready"</span><span class="tiny muted" id="pf-word-count">(format!("{} words", record.word_count))</span></div>
                 </div>
 
                 if !unlocked {

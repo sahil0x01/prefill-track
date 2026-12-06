@@ -218,7 +218,7 @@ pub async fn board_page(cx: &Cx) -> Result<impl View> {
                     <h1 class="pf-page-title display" style="font-size:26px">(record.title.as_str())</h1>
                 </div>
                 <div class="pf-actions">
-                    <span class="tiny muted" id="pf-save-state">"ready"</span>
+                    <span class="pf-save-state" data-save-state="true">"ready"</span>
                     <span class="pf-badge">(format!("{} objects", objects.len()))</span>
                     <form method="post" action=(format!("/boards/{}/rename", record.id)) class="row" style="gap:4px">
                         <input class="pf-input" name="title" value=(record.title.as_str()) maxlength="200" required="true" aria-label="Board title" style="width:170px;min-height:26px">

@@ -223,6 +223,10 @@ pub fn breadcrumb(path: &str) -> (&'static str, String) {
         ["journal", "entry", ..] => ("Journal", "Entry".into()),
         ["journal", _] => ("Journal", "Journal".into()),
         ["settings"] => ("Settings", "Settings".into()),
+        ["files"] => ("Settings", "Files".into()),
+        ["boards"] => ("Notes", "Whiteboards".into()),
+        ["boards", _] => ("Notes", "Board".into()),
+        ["activity"] => ("Track", "Activity".into()),
         _ => ("prefill", "Not found".into()),
     }
 }
