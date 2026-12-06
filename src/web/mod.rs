@@ -1,5 +1,6 @@
 pub mod health;
 pub mod inbox;
+pub mod projects;
 pub mod quick_add;
 pub mod tasks;
 pub mod today;
