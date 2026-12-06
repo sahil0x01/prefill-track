@@ -100,7 +100,7 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
     .fetch_all(pool)
     .await?;
     let pages: std::collections::HashMap<Uuid, i32> = latest.into_iter().collect();
-    let reading: Vec<&Book> = books.iter().filter(|book| book.status == "reading").collect();
+    let reading: Vec<Book> = books.iter().filter(|book| book.status == "reading").cloned().collect();
     let this_year = today_for(user).year();
     let finished_this_year = books
         .iter()
@@ -120,9 +120,10 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
     let (goal_bar, goal_percent) = progress(finished_count.min(goal), goal);
     let filter = crate::views::common::query_value(cx, "status");
     let create = crate::views::common::query_value(cx, "new").is_some();
-    let visible: Vec<&Book> = books
+    let visible: Vec<Book> = books
         .iter()
         .filter(|book| filter.as_deref().map(|value| book.status == value).unwrap_or(true))
+        .cloned()
         .collect();
 
     Ok(view! {
