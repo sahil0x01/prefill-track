@@ -35,7 +35,8 @@ urlencoding = "2"
 uuid = { version = "1", features = ["v4", "serde"] }
 zip = "4"
 
-[dev-dependencies]
+[profile.dev]
+debug = 0
 
 [profile.release]
 codegen-units = 1
