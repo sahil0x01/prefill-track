@@ -381,7 +381,7 @@ impl ParsedTask {
 
         static PRIORITY_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
         let priority_re = PRIORITY_RE.get_or_init(|| {
-            regex::Regex::new(r"(?i)(?:^|\s)p([1-4])(?=\s|$)").expect("priority regex")
+            regex::Regex::new(r"(?i)(?:^|\s)p([1-4])(?:\s|$)").expect("priority regex")
         });
         if let Some(caps) = priority_re.captures(&remaining) {
             parsed.priority = caps[1].parse().unwrap_or(2);
@@ -401,7 +401,7 @@ impl ParsedTask {
 
         static DATE_RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
         let date_re = DATE_RE.get_or_init(|| {
-            regex::Regex::new(r"(?i)(?:^|\s)(today|tomorrow|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=\s|$)").expect("date regex")
+            regex::Regex::new(r"(?i)(?:^|\s)(today|tomorrow|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?:\s|$)").expect("date regex")
         });
         if let Some(caps) = date_re.captures(&remaining) {
             if let Some(date) = parse_date_word(caps[1].trim(), today) {

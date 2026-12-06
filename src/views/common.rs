@@ -51,7 +51,7 @@ pub fn local_now(user: &User) -> NaiveDateTime {
 
 pub fn week_start_for(date: NaiveDate, week_start: i16) -> NaiveDate {
     let weekday = i64::from(date.weekday().num_days_from_monday());
-    let start = i64::from(week_start).clamp(0, 6);
+    let start = (i64::from(week_start).clamp(0, 6) + 6) % 7;
     date - chrono::Duration::days((weekday - start).rem_euclid(7))
 }
 

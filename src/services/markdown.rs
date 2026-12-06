@@ -339,7 +339,7 @@ fn replace_math(text: &str) -> String {
         regex::Regex::new(r"\$\$([^$]+)\$\$").expect("display math regex")
     });
     let inline = INLINE_RE.get_or_init(|| {
-        regex::Regex::new(r"(?<!\\)\$([^$\n]+?)\$").expect("inline math regex")
+        regex::Regex::new(r"(^|[^\\])\$([^$\n]+?)\$").expect("inline math regex")
     });
     let text = display.replace_all(text, |caps: &regex::Captures<'_>| {
         let latex = caps[1].trim();
@@ -351,9 +351,10 @@ fn replace_math(text: &str) -> String {
     });
     inline
         .replace_all(&text, |caps: &regex::Captures<'_>| {
-            let latex = caps[1].trim();
+            let prefix = &caps[1];
+            let latex = caps[2].trim();
             format!(
-                "<span class=\"math\" data-math=\"{}\">{}</span>",
+                "{prefix}<span class=\"math\" data-math=\"{}\">{}</span>",
                 html_escape::encode_double_quoted_attribute(latex),
                 html_escape::encode_text(latex)
             )
@@ -401,7 +402,7 @@ pub fn sanitize_html(html: &str) -> String {
             "sub", "video", "audio", "source", "colgroup", "col", "dl", "dt", "dd",
         ])
         .add_generic_attributes(["class", "id"])
-        .add_tag_attributes("a", ["href", "title", "data-wikilink", "target", "rel"])
+        .add_tag_attributes("a", ["href", "title", "data-wikilink", "target"])
         .add_tag_attributes("img", ["src", "alt", "title", "width", "height", "loading"])
         .add_tag_attributes("span", ["data-math", "data-math-display", "data-board-preview"])
         .add_tag_attributes("div", ["data-board-id", "data-board-title", "data-board-preview"])
