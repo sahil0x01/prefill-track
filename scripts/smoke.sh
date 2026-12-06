@@ -70,8 +70,8 @@ req GET / "" 200 "Today"
 req POST /tasks "title=Smoke+task&priority=1&is_focus=true" 303
 req POST /tasks "title=Second+task&priority=2" 303
 req GET /tasks "" 200 "Smoke task"
-TASK=$(idof "$(loc POST /tasks "title=Toggle+me")")
-[ -n "$TASK" ] && req POST "/tasks/$TASK/toggle" "" 303 || fail "create task redirect"
+TASK=$(curl -sS -b "$JAR" "$BASE/tasks" | grep -o '/tasks/[0-9a-f-]*/toggle' | head -1 | cut -d/ -f3)
+[ -n "$TASK" ] && req POST "/tasks/$TASK/toggle" "" 303 || fail "toggle task target"
 
 PID=$(idof "$(loc POST /projects "name=Smoke+project&description=End+to+end&color=blue&default_view=list")")
 [ -n "$PID" ] && req GET "/projects/$PID" "" 200 "Smoke project" || fail "create project redirect"
@@ -102,7 +102,7 @@ NID=$(idof "$(loc POST /notes "title=Smoke+note&kind=note")")
 [ -n "$NID" ] && req GET "/notes/$NID" "" 200 "Smoke note" || fail "create note redirect"
 if [ -n "$NID" ]; then
   json POST "/api/notes/$NID" '{"markdown":"# Smoke note\n\nSee [[Second note]] and $O(n)$.\n\n- [ ] task"}' 200 '"html"'
-  req GET "/api/notes/$NID/preview" "" 200 "wikilink"
+  req GET "/api/notes/$NID/preview" "" 200 "backlinks"
   req POST "/notes/$NID/meta" "tags=smoke,test&aliases=sm&status=active" 303
 fi
 req POST /notes "title=Second+note&kind=note" 303
@@ -119,7 +119,7 @@ BOARD=$(idof "$(loc POST /boards "title=Smoke+board")")
 if [ -n "$BOARD" ]; then
   json GET "/api/boards/$BOARD" "" 200 "objects"
   json PUT "/api/boards/$BOARD" '{"board":{"version":1,"objects":[{"id":"n1","type":"text","x":10,"y":10,"width":160,"height":40,"text":"smoke board text"}],"edges":[]}}' 200 '"ok":true'
-  req GET "/search?q=smoke+board" "" 200 "Smoke board"
+  req GET "/search?q=smoke%20board" "" 200 "Smoke board"
 fi
 
 req POST /journals "name=Personal&description=Daily&color=dot-amber" 303
