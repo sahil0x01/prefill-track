@@ -522,16 +522,6 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
     let Some(record) = note else {
         return Err(topcoat::router::error::not_found().into());
     };
-    if record.kind == "board" {
-        return Ok(view! {
-            <div class="pf-content-main">
-                <div class="pf-page-head">
-                    <div><div class="pf-eyebrow"><a href="/notes">"Notes"</a><span>"/"</span><span>"Board"</span></div><h1 class="pf-page-title display">(record.title.as_str())</h1><p class="pf-page-sub">"This is a whiteboard. Open it in the board editor."</p></div>
-                    <div class="pf-actions"><a class="pf-btn primary" href=(format!("/boards/{}", record.id))>"Open whiteboard"</a></div>
-                </div>
-            </div>
-        });
-    }
     let folders: Vec<Folder> =
         sqlx::query_as("SELECT * FROM folders WHERE user_id=$1 ORDER BY sort_order, lower(name)")
             .bind(user.id)
@@ -567,6 +557,14 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
     let props = properties_text(&record.properties);
 
     Ok(view! {
+        if record.kind == "board" {
+            <div class="pf-content-main">
+                <div class="pf-page-head">
+                    <div><div class="pf-eyebrow"><a href="/notes">"Notes"</a><span>"/"</span><span>"Board"</span></div><h1 class="pf-page-title display">(record.title.as_str())</h1><p class="pf-page-sub">"This is a whiteboard. Open it in the board editor."</p></div>
+                    <div class="pf-actions"><a class="pf-btn primary" href=(format!("/boards/{}", record.id))>"Open whiteboard"</a></div>
+                </div>
+            </div>
+        } else {
         <div class="pf-note-shell" data-note-page=(record.id.to_string())>
             <div class="pf-note-main">
                 <div class="pf-note-topbar">
@@ -748,6 +746,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                 </div>
             </aside>
         </div>
+        }
     })
 }
 
