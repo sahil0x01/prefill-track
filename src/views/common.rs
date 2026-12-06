@@ -213,7 +213,10 @@ pub fn strip_html(value: &str) -> String {
 
 
 pub fn flash_url(path: &str, toast: Option<&str>, error: Option<&str>) -> String {
-    let mut url = path.to_owned();
+    let (mut url, fragment) = match path.split_once('#') {
+        Some((path, fragment)) => (path.to_owned(), Some(fragment.to_owned())),
+        None => (path.to_owned(), None),
+    };
     let mut separator = if url.contains('?') { '&' } else { '?' };
     if let Some(toast) = toast {
         url.push(separator);
@@ -225,6 +228,10 @@ pub fn flash_url(path: &str, toast: Option<&str>, error: Option<&str>) -> String
         url.push(separator);
         url.push_str("error=");
         url.push_str(&urlencoding::encode(error));
+    }
+    if let Some(fragment) = fragment {
+        url.push('#');
+        url.push_str(&fragment);
     }
     url
 }
