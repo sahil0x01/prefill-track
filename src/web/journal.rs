@@ -85,7 +85,6 @@ struct DayCell {
     date: NaiveDate,
     entry: Option<Uuid>,
     mood: Option<i16>,
-    in_month: bool,
 }
 
 fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
@@ -123,7 +122,6 @@ fn month_grid(
             date,
             entry: found.map(|(_, id, _)| *id),
             mood: found.and_then(|(_, _, mood)| *mood),
-            in_month: true,
             }));
         let _ = today;
         date += Duration::days(1);

@@ -235,7 +235,8 @@ pub async fn capture(cx: &Cx, Form(form): Form<IdeaForm>) -> Result<SeeOther> {
     .fetch_one(pool(cx))
     .await?;
     log_activity(pool(cx), current(cx).id, "idea.capture", "Captured an idea", title, Some("idea"), Some(id)).await;
-    Ok(see_other(flash_url("/ideas", Some("Idea captured"), None)))
+    let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), "/ideas");
+    Ok(see_other(flash_url(&target, Some("Idea captured"), None)))
 }
 
 #[route(POST "/(app)/ideas/{idea_id}/update")]

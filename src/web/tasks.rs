@@ -83,20 +83,6 @@ pub const TASK_SELECT: &str =
             t.labels, t.note_id, t.board_status
      FROM tasks t LEFT JOIN projects p ON p.id = t.project_id";
 
-pub async fn load_task_display(
-    pool: &sqlx::PgPool,
-    user_id: Uuid,
-    task_id: Uuid,
-) -> Result<Option<TaskDisplay>, sqlx::Error> {
-    sqlx::query_as(&format!(
-        "{TASK_SELECT} WHERE t.id = $1 AND t.user_id = $2"
-    ))
-    .bind(task_id)
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await
-}
-
 async fn validate_project(
     pool: &sqlx::PgPool,
     user_id: Uuid,

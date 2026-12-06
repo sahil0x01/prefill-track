@@ -140,11 +140,11 @@ pub async fn create_board(cx: &Cx, Form(form): Form<BoardForm>) -> Result<SeeOth
     match create_note(pool(cx), current(cx).id, title, "board", None, "", None).await {
         Ok(note) => {
             log_activity(pool(cx), current(cx).id, "board.create", "Created a whiteboard", &note.title, Some("board"), Some(note.id)).await;
-            Ok(see_other(flash_url(
+            let target = crate::web::quick_add::safe_return(
+                form.redirect.as_deref(),
                 &format!("/boards/{}", note.id),
-                Some("Board created"),
-                None,
-            )))
+            );
+            Ok(see_other(flash_url(&target, Some("Board created"), None)))
         }
         Err(error) => Ok(see_other(flash_url(
             "/boards",

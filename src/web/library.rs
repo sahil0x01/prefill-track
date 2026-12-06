@@ -290,7 +290,8 @@ pub async fn create_book(cx: &Cx, Form(form): Form<BookForm>) -> Result<SeeOther
     .fetch_one(pool(cx))
     .await?;
     log_activity(pool(cx), current(cx).id, "book.create", "Added a book", title, Some("book"), Some(id)).await;
-    Ok(see_other(flash_url(&format!("/books/{id}"), Some("Book added"), None)))
+    let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/books/{id}"));
+    Ok(see_other(flash_url(&target, Some("Book added"), None)))
 }
 
 #[page("/(app)/books/{book_id}")]

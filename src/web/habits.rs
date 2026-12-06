@@ -497,7 +497,8 @@ pub async fn create_habit(cx: &Cx, Form(form): Form<HabitForm>) -> Result<SeeOth
     .fetch_one(pool(cx))
     .await?;
     log_activity(pool(cx), current(cx).id, "habit.create", "Created a habit", name, Some("habit"), Some(id)).await;
-    Ok(see_other(flash_url(&format!("/habits/{id}"), Some("Habit created"), None)))
+    let target = crate::web::quick_add::safe_return(form.redirect.as_deref(), &format!("/habits/{id}"));
+    Ok(see_other(flash_url(&target, Some("Habit created"), None)))
 }
 
 #[route(POST "/(app)/habits/{habit_id}/update")]

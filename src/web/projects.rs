@@ -99,12 +99,6 @@ fn allowed_color(value: Option<&str>) -> String {
     }
 }
 
-fn parse_date(value: Option<&str>) -> Option<NaiveDate> {
-    value
-        .filter(|value| !value.trim().is_empty())
-        .and_then(|value| NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d").ok())
-}
-
 #[page("/(app)/projects")]
 pub async fn projects(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
@@ -349,7 +343,8 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     .fetch_one(pool)
     .await?;
     log_activity(pool, user.id, "project.create", "Created a project", name, Some("project"), Some(created_id)).await;
-    Ok(see_other(flash_url(&format!("/projects/{}", created_id), Some("Project created"), None)))
+    let target = safe_return(form.redirect.as_deref(), &format!("/projects/{created_id}"));
+    Ok(see_other(flash_url(&target, Some("Project created"), None)))
 }
 
 #[route(POST "/(app)/projects/{project_id}/update")]
@@ -385,13 +380,17 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
 }
 
 #[route(POST "/(app)/projects/{project_id}/delete")]
-pub async fn delete_project(cx: &Cx, Form(_form): Form<DeleteForm>) -> Result<SeeOther> {
+pub async fn delete_project(cx: &Cx, Form(form): Form<DeleteForm>) -> Result<SeeOther> {
     sqlx::query("DELETE FROM projects WHERE id = $1 AND user_id = $2")
         .bind(project_id(cx)?)
         .bind(current(cx).id)
         .execute(pool(cx))
         .await?;
-    Ok(see_other(flash_url("/projects", Some("Project deleted"), None)))
+    Ok(see_other(flash_url(
+        &safe_return(form.redirect.as_deref(), "/projects"),
+        Some("Project deleted"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/projects/{project_id}/sections")]
