@@ -83,7 +83,7 @@ pub const TASK_SELECT: &str =
             t.labels, t.note_id, t.board_status
      FROM tasks t LEFT JOIN projects p ON p.id = t.project_id";
 
-async fn validate_project(
+pub(crate) async fn validate_project(
     pool: &sqlx::PgPool,
     user_id: Uuid,
     project_id: Option<Uuid>,

@@ -396,20 +396,13 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             )))
         }
         _ => {
-            let project_id = parse_uuid(form.project_id.as_deref());
-            let mut section_id = parse_uuid(form.section.as_deref());
-            if let (Some(project), Some(section)) = (project_id, section_id) {
-                let belongs: bool = sqlx::query_scalar(
-                    "SELECT EXISTS(SELECT 1 FROM project_sections WHERE id=$1 AND project_id=$2)",
-                )
-                .bind(section)
-                .bind(project)
-                .fetch_one(pool)
-                .await?;
-                if !belongs {
-                    section_id = None;
-                }
-            }
+            let (project_id, section_id) = crate::web::tasks::validate_project(
+                pool,
+                user.id,
+                parse_uuid(form.project_id.as_deref()),
+                parse_uuid(form.section.as_deref()),
+            )
+            .await?;
             let due_date = form
                 .due_date
                 .as_deref()
