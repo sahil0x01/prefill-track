@@ -1116,3 +1116,140 @@ pub async fn delete_journal(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<See
         .await?;
     Ok(see_other(flash_url("/journal/setup", Some("Journal deleted"), None)))
 }
+
+#[page("/(app)/journal/new")]
+pub async fn new_entry_chooser(cx: &Cx) -> Result<impl View> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let journals: Vec<Journal> = sqlx::query_as(
+        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let date = query_value(cx, "date")
+        .and_then(|value| NaiveDate::parse_from_str(&value, "%Y-%m-%d").ok())
+        .unwrap_or_else(|| today_for(user));
+    let today = today_for(user);
+
+    Ok(view! {
+        <div class="pf-content-grid">
+            <div class="pf-content-main">
+                <div class="pf-page-head">
+                    <div><div class="pf-eyebrow"><a href="/journal">"Journal"</a><span>"/"</span><span>"New entry"</span></div><h1 class="pf-page-title display">"Write an entry"</h1><p class="pf-page-sub">(format!("Choose a journal for {}. One entry per date.", fmt_long_date(date)))</p></div>
+                    <div class="pf-actions"><a class="pf-btn ghost" href="/journal">"All journals"</a></div>
+                </div>
+                if journals.is_empty() {
+                    <div class="pf-empty page"><span class="icon icon-lg muted">"auto_stories"</span><div class="pf-empty-title">"No journals yet"</div><p class="pf-empty-copy">"Create a journal first; then entries have a private home."</p><a class="pf-btn" href="/journal/setup">"Create a journal"</a></div>
+                } else {
+                    <div class="pf-grid-2">
+                        for journal in &journals {
+                            <div class="pf-card stack" style="gap:8px">
+                                <div class="row between"><span class="row" style="gap:6px"><span class=(format!("pf-dot {}", journal.color))></span><strong>(journal.name.as_str())</strong></span><span class="pf-badge">(if journal.is_locked { "locked" } else { "open" })</span></div>
+                                if !journal.description.is_empty() { <p class="small muted" style="margin:0">(journal.description.as_str())</p> }
+                                <form method="post" action=(format!("/journal/{}/new", journal.id)) class="row wrap" style="gap:6px">
+                                    <input class="pf-input" type="date" name="date" value=(date.format("%Y-%m-%d").to_string()) max=(today.format("%Y-%m-%d").to_string()) aria-label="Entry date">
+                                    <button class="pf-btn primary sm" type="submit">"Open entry"</button>
+                                </form>
+                                <a class="tiny muted" href=(format!("/journal/{}", journal.id))>"Journal home →"</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <aside class="pf-context">
+                <div class="pf-context-head"><span>"NEW ENTRY"</span></div>
+                <div class="pf-context-section"><h3>"One per day"</h3><div class="pf-card compact small muted">"Opening an existing date takes you to that entry instead of creating a duplicate."</div></div>
+                <div class="pf-context-section"><h3>"Prompt"</h3><div class="pf-card compact small">(prompt_for(date))</div></div>
+            </aside>
+        </div>
+    })
+}
+
+#[page("/(app)/journal/timeline")]
+pub async fn journal_timeline(cx: &Cx) -> Result<impl View> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let journals: Vec<Journal> = sqlx::query_as(
+        "SELECT * FROM journals WHERE user_id=$1 ORDER BY sort_order, name",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let key = journal_key(cx);
+    let mut timeline: Vec<(Journal, JournalEntry)> = Vec::new();
+    for journal in &journals {
+        if journal.is_locked && !is_unlocked(pool, user.id, journal.id, session_id(cx)).await? {
+            continue;
+        }
+        let entries = list_entries(pool, &key, user.id, Some(journal.id), None, None, 200).await?;
+        for entry in entries {
+            timeline.push((journal.clone(), entry));
+        }
+    }
+    timeline.sort_by(|a, b| b.1.entry_date.cmp(&a.1.entry_date).then_with(|| b.1.updated_at.cmp(&a.1.updated_at)));
+    let today = today_for(user);
+    let total = timeline.len();
+    let on_this_day: Vec<(Journal, JournalEntry)> = timeline
+        .iter()
+        .filter(|(_, entry)| entry.entry_date.month() == today.month() && entry.entry_date.day() == today.day() && entry.entry_date != today)
+        .take(6)
+        .cloned()
+        .collect();
+    let mut months: Vec<(String, usize)> = Vec::new();
+    for (_, entry) in &timeline {
+        let label = entry.entry_date.format("%B %Y").to_string();
+        if let Some((_, count)) = months.iter_mut().find(|(month, _)| month == &label) {
+            *count += 1;
+        } else {
+            months.push((label, 1));
+        }
+    }
+    let locked_journals = journals.iter().filter(|journal| journal.is_locked).count();
+
+    Ok(view! {
+        <div class="pf-content-grid">
+            <div class="pf-content-main">
+                <div class="pf-page-head">
+                    <div><div class="pf-eyebrow"><a href="/journal">"Journal"</a><span>"/"</span><span>"Timeline"</span></div><h1 class="pf-page-title display">"Timeline"</h1><p class="pf-page-sub">(format!("{} entries across {} journals. Locked journals stay out until unlocked.", total, journals.len()))</p></div>
+                    <div class="pf-actions"><a class="pf-btn primary" href="/journal/new"><span class="icon icon-sm">"add"</span>"New entry"</a></div>
+                </div>
+                if !on_this_day.is_empty() {
+                    <section class="pf-section" style="margin-top:0"><div class="pf-section-head"><div class="pf-section-title">"On this day"</div></div><div class="pf-card flush">
+                        for (journal, entry) in &on_this_day {
+                            <a class="pf-list-row" href=(format!("/journal/entry/{}", entry.id))><span class="tiny muted" style="width:56px">(entry.entry_date.format("%Y").to_string())</span><span class="pf-dot dot-cyan"></span><span class="grow truncate">(entry.title.as_str())</span><span class="tiny muted">(journal.name.as_str())</span></a>
+                        }
+                    </div></section>
+                }
+                if timeline.is_empty() {
+                    <div class="pf-empty page"><span class="icon icon-lg muted">"calendar_month"</span><div class="pf-empty-title">"No entries to show"</div><p class="pf-empty-copy">"Write an entry, or unlock a locked journal to include it in the timeline."</p><a class="pf-btn" href="/journal/new">"Write an entry"</a></div>
+                } else {
+                    for (journal, entry) in &timeline {
+                        <a class="pf-list-row" href=(format!("/journal/entry/{}", entry.id)) style="border-bottom:1px solid #1f1f1f">
+                            <span class="tiny muted" style="width:76px">(entry.entry_date.format("%b %-d").to_string())</span>
+                            <span class=(format!("pf-dot {}", journal.color))></span>
+                            <div class="stack grow" style="gap:1px;min-width:0"><span class="small truncate">(entry.title.as_str())</span><span class="tiny muted truncate">(truncate_chars(&entry.body_md, 100))</span></div>
+                            if let Some(mood) = entry.mood { <span class="pf-mood-pill">(mood_label(mood))</span> }
+                            <span class="pf-badge">(journal.name.as_str())</span>
+                        </a>
+                    }
+                }
+            </div>
+            <aside class="pf-context">
+                <div class="pf-context-head"><span>"TIMELINE"</span><span class="tiny muted">(format!("{} entries", total))</span></div>
+                <div class="pf-context-section"><h3>"Months"</h3><div class="pf-card compact stack" style="gap:3px">
+                    for (month, count) in &months {
+                        <div class="row between small"><span>(month.as_str())</span><span class="muted">(count)</span></div>
+                    }
+                </div></div>
+                <div class="pf-context-section"><h3>"Journals"</h3><div class="pf-card compact stack" style="gap:3px">
+                    for journal in &journals {
+                        <a class="row between small" href=(format!("/journal/{}", journal.id))><span class="row" style="gap:6px"><span class=(format!("pf-dot {}", journal.color))></span><span class="truncate">(journal.name.as_str())</span></span>if journal.is_locked { <span class="icon icon-xs muted">"lock"</span> }</a>
+                    }
+                    if locked_journals > 0 { <span class="tiny muted">(format!("{} locked journal(s) hidden", locked_journals))</span> }
+                </div></div>
+                <div class="pf-context-section"><h3>"Calendar"</h3><div class="pf-card compact small muted">"Open a journal's calendar for a month grid with moods and one-click entry creation."</div></div>
+            </aside>
+        </div>
+    })
+}
