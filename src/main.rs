@@ -1,28 +1,68 @@
+use std::sync::Arc;
+
 use topcoat::{
-    Result,
-    context::Cx,
-    router::{Router, RouterBuilderDiscoverExt, page},
-    view::{View, view},
+    cookie::CookieLayer,
+    router::{Router, RouterBuilderDiscoverExt, RouterBuilderDirectoryExt},
 };
 
-#[page("/")]
-async fn home(cx: &Cx) -> Result<impl View> {
-    Ok(view! {
-        <!DOCTYPE html>
-        <html lang="en">
-            <head>
-                <meta charset="utf-8">
-                <title>"prefill"</title>
-            </head>
-            <body>
-                <h1>"prefill"</h1>
-            </body>
-        </html>
-    })
-}
+mod auth;
+mod config;
+mod crypto;
+mod db;
+mod email;
+mod models;
+mod services;
+mod state;
+mod storage;
+mod views;
+mod web;
 
 #[tokio::main]
 async fn main() {
-    let router = Router::builder().discover().build();
-    topcoat::start(router).await.unwrap();
+    let _ = dotenvy::dotenv();
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| "prefill=info,topcoat=warn".into()),
+        )
+        .compact()
+        .init();
+
+    let config = match config::Config::from_env() {
+        Ok(config) => config,
+        Err(error) => {
+            tracing::error!("configuration error: {error}");
+            eprintln!("configuration error: {error}");
+            std::process::exit(1);
+        }
+    };
+    let pool = match db::connect_with_retry(&config.database_url).await {
+        Ok(pool) => pool,
+        Err(error) => {
+            tracing::error!("database connection failed: {error}");
+            eprintln!("database connection failed: {error}");
+            std::process::exit(1);
+        }
+    };
+    let storage = storage::Storage::from_config(&config.storage).await;
+    let mailer = email::Mailer::new(config.email.clone());
+    let app_state = state::AppState {
+        pool,
+        config: Arc::new(config),
+        storage: Arc::new(storage),
+        mailer: Arc::new(mailer),
+    };
+
+    let router = Router::builder()
+        .with(app_state)
+        .layer(CookieLayer::new())
+        .discover()
+        .public_dir("./static")
+        .build();
+
+    tracing::info!("prefill listening");
+    if let Err(error) = topcoat::start(router).await {
+        tracing::error!("server error: {error}");
+        eprintln!("server error: {error}");
+    }
 }
