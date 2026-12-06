@@ -58,6 +58,12 @@ pub struct DeleteTaskForm {
     pub redirect: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct MoveTaskForm {
+    pub board_status: String,
+    pub redirect: Option<String>,
+}
+
 fn parse_date(value: Option<&str>) -> Option<NaiveDate> {
     value
         .filter(|value| !value.trim().is_empty())
@@ -290,4 +296,21 @@ pub async fn delete_task(cx: &Cx, Form(form): Form<DeleteTaskForm>) -> Result<Se
         .map(|title| format!("Deleted “{title}”."))
         .unwrap_or_else(|| "Task deleted.".into());
     Ok(see_other(flash_url(&redirect, Some(&message), None)))
+}
+
+#[route(POST "/(app)/tasks/{task_id}/move")]
+pub async fn move_task(cx: &Cx, Form(form): Form<MoveTaskForm>) -> Result<SeeOther> {
+    let status = match form.board_status.as_str() {
+        "ideas" | "drafting" | "ready" | "published" => form.board_status.as_str(),
+        _ => "ideas",
+    };
+    let id = *task_id(cx).map_err(|_| topcoat::router::error::not_found())?;
+    let redirect = safe_return(form.redirect.as_deref(), "/");
+    sqlx::query("UPDATE tasks SET board_status = $3, updated_at = now() WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(current(cx).id)
+        .bind(status)
+        .execute(pool(cx))
+        .await?;
+    Ok(see_other(redirect))
 }

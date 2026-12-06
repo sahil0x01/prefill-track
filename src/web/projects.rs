@@ -336,7 +336,7 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
         return Ok(see_other(flash_url("/projects?new=1", None, Some("Give the project a name."))));
     }
     let view = if form.default_view.as_deref() == Some("board") { "board" } else { "list" };
-    let project: Uuid = sqlx::query_scalar(
+    let created_id: Uuid = sqlx::query_scalar(
         "INSERT INTO projects (user_id, area_id, name, description, default_view, color)
          VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     )
@@ -348,8 +348,8 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     .bind(allowed_color(form.color.as_deref()))
     .fetch_one(pool)
     .await?;
-    log_activity(pool, user.id, "project.create", "Created a project", name, Some("project"), Some(project)).await;
-    Ok(see_other(flash_url(&format!("/projects/{}", project), Some("Project created"), None)))
+    log_activity(pool, user.id, "project.create", "Created a project", name, Some("project"), Some(created_id)).await;
+    Ok(see_other(flash_url(&format!("/projects/{}", created_id), Some("Project created"), None)))
 }
 
 #[route(POST "/(app)/projects/{project_id}/update")]
@@ -469,7 +469,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
             .bind(user.id)
             .fetch_optional(pool)
             .await?;
-    let Some(project) = project else {
+    let Some(record) = project else {
         return Err(topcoat::router::error::not_found().into());
     };
     let areas: Vec<Area> =
@@ -480,7 +480,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
     let sections: Vec<ProjectSection> = sqlx::query_as(
         "SELECT * FROM project_sections WHERE project_id = $1 ORDER BY sort_order, name",
     )
-    .bind(project.id)
+    .bind(record.id)
     .fetch_all(pool)
     .await?;
     let tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
@@ -488,15 +488,16 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
          ORDER BY t.completed, t.board_status, t.sort_order, t.priority, t.created_at"
     ))
     .bind(user.id)
-    .bind(project.id)
+    .bind(record.id)
     .fetch_all(pool)
     .await?;
     let open_tasks: Vec<TaskDisplay> = tasks.iter().filter(|t| !t.completed).cloned().collect();
     let done_tasks: Vec<TaskDisplay> = tasks.iter().filter(|t| t.completed).cloned().collect();
     let view_mode = crate::views::common::query_value(cx, "view")
-        .unwrap_or_else(|| project.default_view.clone());
+        .unwrap_or_else(|| record.default_view.clone());
     let board = view_mode == "board";
     let today = today_for(user);
+    let redirect = format!("/projects/{}", record.id);
     let (bar, percent) = progress(done_tasks.len() as i64, tasks.len() as i64);
 
     Ok(view! {
@@ -506,20 +507,20 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     <div>
                         <div class="pf-eyebrow">
                             <a href="/projects">"Projects"</a><span>"/"</span>
-                            if let Some(area) = areas.iter().find(|a| Some(a.id) == project.area_id) {
+                            if let Some(area) = areas.iter().find(|a| Some(a.id) == record.area_id) {
                                 <span>(area.name.as_str())</span><span>"/"</span>
                             }
-                            <span>(project.name.as_str())</span>
+                            <span>(record.name.as_str())</span>
                         </div>
-                        <h1 class="pf-page-title display">(project.name.as_str())</h1>
-                        if !project.description.is_empty() {
-                            <p class="pf-page-sub">(project.description.as_str())</p>
+                        <h1 class="pf-page-title display">(record.name.as_str())</h1>
+                        if !record.description.is_empty() {
+                            <p class="pf-page-sub">(record.description.as_str())</p>
                         }
                     </div>
                     <div class="pf-actions">
                         <div class="pf-segmented">
-                            <a href=(format!("/projects/{}", project.id)) class=(if !board { "active" } else { "" })>"List"</a>
-                            <a href=(format!("/projects/{}?view=board", project.id)) class=(if board { "active" } else { "" })>"Board"</a>
+                            <a href=(format!("/projects/{}", record.id)) class=(if !board { "active" } else { "" })>"List"</a>
+                            <a href=(format!("/projects/{}?view=board", record.id)) class=(if board { "active" } else { "" })>"Board"</a>
                         </div>
                         <button class="pf-btn primary" type="button" data-open-quick-add="true">
                             <span class="icon icon-sm">"add"</span>"Quick add"
@@ -536,14 +537,14 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
 
                 <div class="row between small muted" style="margin-bottom:10px">
                     <span class="pf-progress"><span class="bar">(bar)</span><span>(format!("{} of {} tasks done", done_tasks.len(), tasks.len()))</span></span>
-                    <span class="pf-badge">(project.status.as_str())</span>
+                    <span class="pf-badge">(record.status.as_str())</span>
                 </div>
 
                 <div class="pf-card flush" style="margin-bottom:16px">
                     <div class="pf-card-row">
                         <form method="post" action=(format!("/tasks")) class="pf-create-row" style="max-width:none">
-                            <input type="hidden" name="project_id" value=(project.id.to_string())>
-                            <input type="hidden" name="redirect" value=(format!("/projects/{}", project.id))>
+                            <input type="hidden" name="project_id" value=(record.id.to_string())>
+                            <input type="hidden" name="redirect" value=(format!("/projects/{}", record.id))>
                             <input name="title" placeholder="Add a task to this project…" aria-label="Task title" required="true" maxlength="500">
                             <select name="priority" class="pf-select" aria-label="Priority" style="width:auto;min-height:28px">
                                 <option value="2">"P2"</option>
@@ -585,7 +586,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                                     if move_status != status {
                                                         <form method="post" action=(format!("/tasks/{}/move", task.id))>
                                                             <input type="hidden" name="board_status" value=(move_status)>
-                                                            <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", project.id))>
+                                                            <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
                                                             <button class="pf-btn ghost sm" type="submit" title=(format!("Move to {}", move_status))>
                                                                 <span class="icon icon-xs">(if move_status == "published" { "last_page" } else { "arrow_forward" })</span>
                                                             </button>
@@ -597,8 +598,8 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                     }
                                 </div>
                                 <form method="post" action="/tasks" class="pf-card-row row" style="gap:4px">
-                                    <input type="hidden" name="project_id" value=(project.id.to_string())>
-                                    <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", project.id))>
+                                    <input type="hidden" name="project_id" value=(record.id.to_string())>
+                                    <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
                                     <input type="hidden" name="priority" value="2">
                                     <input class="pf-input" name="title" placeholder="Add…" aria-label="Add task" required="true" style="min-height:24px;font-size:10px">
                                     <button class="pf-btn sm" type="submit">"+"</button>
@@ -623,7 +624,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                 </div>
                             } else {
                                 for task in &open_tasks {
-                                    task_row(task: task.clone(), redirect: &format!("/projects/{}", project.id), show_project: false)
+                                    task_row(task: task.clone(), redirect: &redirect, show_project: false)
                                 }
                             }
                         </div>
@@ -633,7 +634,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                         <section class="pf-section">
                             <div class="pf-section-head">
                                 <div class="pf-section-title">"Sections"</div>
-                                <form method="post" action=(format!("/projects/{}/sections", project.id)) class="pf-inline-form">
+                                <form method="post" action=(format!("/projects/{}/sections", record.id)) class="pf-inline-form">
                                     <input class="pf-input" name="name" placeholder="New section…" aria-label="Section name" maxlength="100" style="width:160px">
                                     <button class="pf-btn sm" type="submit">"Add"</button>
                                 </form>
@@ -646,7 +647,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                         for section in &sections {
                                             <div class="row between small">
                                                 <span class="row" style="gap:6px"><span class="icon icon-sm muted">"segment"</span>(section.name.as_str())</span>
-                                                <form method="post" action=(format!("/projects/{}/sections/{}/delete", project.id, section.id))>
+                                                <form method="post" action=(format!("/projects/{}/sections/{}/delete", record.id, section.id))>
                                                     <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete section"><span class="icon icon-xs">"close"</span></button>
                                                 </form>
                                             </div>
@@ -662,7 +663,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             <summary class="pf-section-title" style="cursor:pointer">(format!("Done · {}", done_tasks.len()))</summary>
                             <div class="pf-card flush" style="margin-top:8px">
                                 for task in &done_tasks {
-                                    task_row(task: task.clone(), redirect: &format!("/projects/{}", project.id), show_project: false)
+                                    task_row(task: task.clone(), redirect: &redirect, show_project: false)
                                 }
                             </div>
                         </details>
@@ -672,14 +673,14 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                 <section class="pf-section">
                     <div class="pf-section-head"><div class="pf-section-title">"Project settings"</div></div>
                     <div class="pf-card">
-                        <form method="post" action=(format!("/projects/{}/update", project.id)) class="pf-form">
+                        <form method="post" action=(format!("/projects/{}/update", record.id)) class="pf-form">
                             <div class="pf-field-row">
                                 <label for="edit-name">"Name"</label>
-                                <div class="value"><input id="edit-name" class="pf-input" name="name" value=(project.name.as_str()) required="true" maxlength="160"></div>
+                                <div class="value"><input id="edit-name" class="pf-input" name="name" value=(record.name.as_str()) required="true" maxlength="160"></div>
                             </div>
                             <div class="pf-field-row">
                                 <label for="edit-desc">"Description"</label>
-                                <div class="value"><input id="edit-desc" class="pf-input" name="description" value=(project.description.as_str()) maxlength="1000"></div>
+                                <div class="value"><input id="edit-desc" class="pf-input" name="description" value=(record.description.as_str()) maxlength="1000"></div>
                             </div>
                             <div class="pf-field-row">
                                 <label for="edit-area">"Area"</label>
@@ -687,7 +688,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                     <select id="edit-area" class="pf-select" name="area_id">
                                         <option value="">"No area"</option>
                                         for area in &areas {
-                                            <option value=(area.id.to_string()) if project.area_id == Some(area.id) { selected="true" }>(area.name.as_str())</option>
+                                            <option value=(area.id.to_string()) if record.area_id == Some(area.id) { selected="true" }>(area.name.as_str())</option>
                                         }
                                     </select>
                                 </div>
@@ -696,15 +697,15 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                 <label for="edit-status">"Status"</label>
                                 <div class="value">
                                     <select id="edit-status" class="pf-select" name="status">
-                                        <option value="active" if project.status == "active" { selected="true" }>"Active"</option>
-                                        <option value="paused" if project.status == "paused" { selected="true" }>"Paused"</option>
-                                        <option value="completed" if project.status == "completed" { selected="true" }>"Completed"</option>
+                                        <option value="active" if record.status == "active" { selected="true" }>"Active"</option>
+                                        <option value="paused" if record.status == "paused" { selected="true" }>"Paused"</option>
+                                        <option value="completed" if record.status == "completed" { selected="true" }>"Completed"</option>
                                     </select>
                                     <select class="pf-select" name="default_view" aria-label="Default view">
-                                        <option value="list" if project.default_view == "list" { selected="true" }>"List"</option>
-                                        <option value="board" if project.default_view == "board" { selected="true" }>"Board"</option>
+                                        <option value="list" if record.default_view == "list" { selected="true" }>"List"</option>
+                                        <option value="board" if record.default_view == "board" { selected="true" }>"Board"</option>
                                     </select>
-                                    <input class="pf-input" name="color" value=(project.color.as_str()) aria-label="Color" style="max-width:110px">
+                                    <input class="pf-input" name="color" value=(record.color.as_str()) aria-label="Color" style="max-width:110px">
                                 </div>
                             </div>
                             <div class="row between">
@@ -713,7 +714,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             </div>
                         </form>
                         <div class="pf-divider"></div>
-                        <form method="post" action=(format!("/projects/{}/delete", project.id))>
+                        <form method="post" action=(format!("/projects/{}/delete", record.id))>
                             <button class="pf-btn danger sm" type="submit">"Delete project"</button>
                         </form>
                     </div>
@@ -721,7 +722,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
             </div>
 
             <aside class="pf-context" aria-label="Project context">
-                <div class="pf-context-head"><span>"PROJECT"</span><span class="tiny muted">(project.status.as_str())</span></div>
+                <div class="pf-context-head"><span>"PROJECT"</span><span class="tiny muted">(record.status.as_str())</span></div>
                 <div class="pf-context-section">
                     <h3>"Progress"</h3>
                     <div class="pf-card compact">
@@ -731,7 +732,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             <div class="pf-meta-stat"><span class="value">(format!("{percent}%"))</span><span class="label">"Complete"</span></div>
                         </div>
                         <div class="pf-divider"></div>
-                        <div class="pf-progress"><span class="bar">(bar)</span></div>
+                        <div class="pf-progress"><span class="bar">(bar.clone())</span></div>
                     </div>
                 </div>
                 <div class="pf-context-section">
