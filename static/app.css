@@ -85,6 +85,7 @@
   --pf-scrim: rgb(0 0 0 / 0.8);
   --pf-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --pf-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --pf-display: "IBM Plex Sans", system-ui, sans-serif;
   --pf-font-icon: "Material Symbols Outlined";
   --pf-hairline: 1px solid var(--pf-border);
   --pf-hairline-strong: 1px solid var(--pf-border-strong);
