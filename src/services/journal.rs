@@ -76,7 +76,6 @@ pub fn decrypt_entry(
     let body = decrypt_body(key, &encrypted.body_enc)?;
     Ok(JournalEntry {
         id: encrypted.id,
-        user_id: encrypted.user_id,
         journal_id: encrypted.journal_id,
         entry_date: encrypted.entry_date,
         title: encrypted.title,
@@ -90,7 +89,6 @@ pub fn decrypt_entry(
         tags: encrypted.tags,
         photo_media_id: encrypted.photo_media_id,
         word_count: encrypted.word_count,
-        created_at: encrypted.created_at,
         updated_at: encrypted.updated_at,
     })
 }

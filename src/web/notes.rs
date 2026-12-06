@@ -84,7 +84,6 @@ pub struct UseTemplateForm {
 #[derive(Debug, Clone)]
 pub struct FolderRow {
     pub id: Uuid,
-    pub parent_id: Option<Uuid>,
     pub name: String,
     pub depth: i32,
 }
@@ -99,7 +98,6 @@ fn folder_rows(folders: &[Folder]) -> Vec<FolderRow> {
         for folder in children {
             rows.push(FolderRow {
                 id: folder.id,
-                parent_id: folder.parent_id,
                 name: folder.name.clone(),
                 depth,
             });

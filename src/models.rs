@@ -54,6 +54,7 @@ pub struct Folder {
     pub id: Uuid,
     pub parent_id: Option<Uuid>,
     pub name: String,
+    pub sort_order: i32,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -79,11 +80,15 @@ pub struct Note {
 #[derive(Debug, Clone, FromRow)]
 pub struct Task {
     pub id: Uuid,
+    pub project_id: Option<Uuid>,
     pub title: String,
     pub notes: String,
     pub priority: i16,
     pub due_date: Option<NaiveDate>,
     pub completed: bool,
+    pub labels: Vec<String>,
+    pub board_status: String,
+    pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, FromRow)]
