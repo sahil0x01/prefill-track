@@ -1,0 +1,75 @@
+name: prefill-track-prod
+
+# Production stack for track.prefill.here.
+#
+# The app joins the existing Caddy network (prefill-code-prod_default) under the
+# alias "track", so the Caddy site block can use `reverse_proxy track:3000`.
+# Postgres and uploaded files stay on this stack's own volumes.
+#
+# Usage:
+#   cp .env.example .env    # fill in the required values
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   curl -fsS https://track.prefill.here/health
+#
+# See docs/deploy-vps.md.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: prefill-track:local
+    restart: unless-stopped
+    logging: *logging
+    env_file: .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    expose:
+      - "3000"
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      default:
+      caddy:
+        aliases:
+          - track
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_USER: prefill
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: prefill
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prefill -d prefill"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  postgres-data:
+  uploads:
+
+networks:
+  caddy:
+    external: true
+    name: ${CADDY_NETWORK:-prefill-code-prod_default}

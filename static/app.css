@@ -295,7 +295,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .pf-section:first-child { margin-top: 0; }
 .pf-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .pf-section-title { font-size: 14px; line-height: 20px; font-weight: 600; }
-.pf-section-title .muted { font-weight: 400; font-size: 11px; }
+.pf-section-title .muted { font-weight: 400; font-size: 11px; margin-left: 6px; }
 .pf-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pf-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pf-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }

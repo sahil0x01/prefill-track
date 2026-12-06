@@ -72,6 +72,8 @@ The app listens on `localhost:3000`. PostgreSQL and the object store are not pub
 
 To use Cloudflare R2 instead of the local object store, set `R2_ENDPOINT`, `R2_REGION=auto`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in `.env`. The bundled `object-storage` container still starts as a dependency but is not used. The app creates the bucket if it is missing.
 
+For the production VPS stack (`track.prefill.here`), use `docker-compose.prod.yml`; it runs only the app and PostgreSQL, joins the existing Caddy network and keeps uploads on a named volume. See [docs/deploy-vps.md](docs/deploy-vps.md).
+
 ## Configuration
 
 Every variable is listed with a harmless placeholder in `.env.example`.

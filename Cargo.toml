@@ -3,6 +3,7 @@ name = "prefill"
 version = "1.4.0"
 edition = "2024"
 publish = false
+default-run = "prefill"
 
 [dependencies]
 aes-gcm = "0.10"
