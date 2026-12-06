@@ -104,6 +104,7 @@ if [ -n "$NID" ]; then
   json POST "/api/notes/$NID" '{"markdown":"# Smoke note\n\nSee [[Second note]] and $O(n)$.\n\n- [ ] task"}' 200 '"html"'
   req GET "/api/notes/$NID/preview" "" 200 "backlinks"
   req POST "/notes/$NID/meta" "tags=smoke,test&aliases=sm&status=active" 303
+  req GET "/notes/$NID" "" 200 "/dist/editor.js"
 fi
 req POST /notes "title=Second+note&kind=note" 303
 req POST /folders "name=Research" 303
@@ -131,6 +132,7 @@ if [ -n "$JID" ]; then
   if [ -n "$EID" ]; then
     json POST "/api/journal/$EID" '{"markdown":"# Today\n\nA private smoke thought.","title":"Smoke day"}' 200 '"saved_at"'
     req GET "/journal/entry/$EID" "" 200 "A private smoke thought"
+    req GET "/journal/entry/$EID" "" 200 "/dist/editor.js"
     req POST "/journal/$JID/settings" "name=Personal&description=Daily&color=dot-amber&passcode=1234" 303
     req GET "/journal/entry/$EID" "" 200
     req POST "/journal/$JID/unlock" "passcode=1234" 303
