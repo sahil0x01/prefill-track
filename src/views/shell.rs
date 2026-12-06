@@ -23,7 +23,6 @@ pub struct ProjectNav {
     pub name: String,
     pub color: String,
     pub area_id: Option<Uuid>,
-    pub area_name: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -33,7 +32,6 @@ pub struct NoteNav {
     pub kind: String,
     pub folder_id: Option<Uuid>,
     pub is_pinned: bool,
-    pub tags: Vec<String>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -43,7 +41,6 @@ pub struct JournalNav {
     pub color: String,
     pub is_locked: bool,
     pub entry_count: i64,
-    pub last_entry: Option<NaiveDate>,
 }
 
 pub struct ShellData {
@@ -87,7 +84,7 @@ impl ShellData {
         .await?;
 
         let projects: Vec<ProjectNav> = sqlx::query_as(
-            "SELECT p.id, p.name, p.color, p.area_id, a.name AS area_name
+            "SELECT p.id, p.name, p.color, p.area_id
              FROM projects p LEFT JOIN areas a ON a.id = p.area_id
              WHERE p.user_id = $1 AND p.status = 'active'
              ORDER BY a.sort_order, a.name, p.sort_order, p.name",
@@ -110,7 +107,7 @@ impl ShellData {
         .await?;
 
         let notes: Vec<NoteNav> = sqlx::query_as(
-            "SELECT id, title, kind, folder_id, is_pinned, tags
+            "SELECT id, title, kind, folder_id, is_pinned
              FROM notes WHERE user_id = $1 AND kind IN ('note','board','daily','template')
              ORDER BY is_pinned DESC, lower(title) LIMIT 300",
         )
@@ -128,7 +125,7 @@ impl ShellData {
 
         let journals: Vec<JournalNav> = sqlx::query_as(
             "SELECT j.id, j.name, j.color, j.is_locked,
-                    count(e.id)::bigint AS entry_count, max(e.entry_date) AS last_entry
+                    count(e.id)::bigint AS entry_count
              FROM journals j
              LEFT JOIN journal_entries e ON e.journal_id = j.id AND e.user_id = $1
              WHERE j.user_id = $1
@@ -228,12 +225,6 @@ pub fn breadcrumb(path: &str) -> (&'static str, String) {
         ["settings"] => ("Settings", "Settings".into()),
         _ => ("prefill", "Not found".into()),
     }
-}
-
-pub fn page_meta(cx: &Cx) -> (&'static str, String, &'static str) {
-    let current_path = path(cx);
-    let (space, title) = breadcrumb(current_path);
-    (space, title, section(current_path))
 }
 
 pub fn is_active(path: &str, href: &str, exact: bool) -> bool {
