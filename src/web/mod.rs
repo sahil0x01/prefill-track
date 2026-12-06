@@ -4,6 +4,7 @@ pub mod health;
 pub mod ideas;
 pub mod inbox;
 pub mod library;
+pub mod notes;
 pub mod projects;
 pub mod quick_add;
 pub mod review;
