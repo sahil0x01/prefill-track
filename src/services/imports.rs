@@ -53,17 +53,17 @@ fn split_tags(value: &str) -> Vec<String> {
 
 fn frontmatter(text: &str) -> (HashMap<String, String>, &str) {
     let mut map = HashMap::new();
-    if let Some(rest) = text.strip_prefix("---\n") {
-        if let Some(end) = rest.find("\n---") {
-            let header = &rest[..end];
-            for line in header.lines() {
-                if let Some((key, value)) = line.split_once(':') {
-                    map.insert(key.trim().to_lowercase(), value.trim().to_owned());
-                }
+    if let Some(rest) = text.strip_prefix("---\n")
+        && let Some(end) = rest.find("\n---")
+    {
+        let header = &rest[..end];
+        for line in header.lines() {
+            if let Some((key, value)) = line.split_once(':') {
+                map.insert(key.trim().to_lowercase(), value.trim().to_owned());
             }
-            let body = &rest[end + 4..];
-            return (map, body.trim_start_matches(['\n', '\r']));
         }
+        let body = &rest[end + 4..];
+        return (map, body.trim_start_matches(['\n', '\r']));
     }
     (map, text)
 }
@@ -240,7 +240,6 @@ pub async fn import_tasks_csv(
     .bind("Created by the importer")
     .fetch_optional(pool)
     .await?
-    .or_else(|| None)
     .unwrap_or_else(Uuid::nil);
     let fallback_project = if fallback_project.is_nil() {
         sqlx::query_scalar(

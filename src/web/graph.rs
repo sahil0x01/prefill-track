@@ -87,13 +87,13 @@ async fn build_graph(
             links: if note_id.is_some() { 1 } else { 0 },
             href: format!("/books/{id}"),
         });
-        if let Some(note_id) = note_id {
-            if notes.iter().any(|(id, _, _)| id == note_id) {
-                edges.push(GraphEdge {
-                    source: format!("book:{id}"),
-                    target: note_id.to_string(),
-                });
-            }
+        if let Some(note_id) = note_id
+            && notes.iter().any(|(id, _, _)| id == note_id)
+        {
+            edges.push(GraphEdge {
+                source: format!("book:{id}"),
+                target: note_id.to_string(),
+            });
         }
     }
     for (id, date, mood) in &journals {

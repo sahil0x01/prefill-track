@@ -98,11 +98,11 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
     let mut days: Vec<(chrono::NaiveDate, Vec<ActivityEvent>)> = Vec::new();
     for event in &in_range {
         let date = local_date(event, &user.timezone);
-        if let Some((last, items)) = days.last_mut() {
-            if *last == date {
-                items.push(event.clone());
-                continue;
-            }
+        if let Some((last, items)) = days.last_mut()
+            && *last == date
+        {
+            items.push(event.clone());
+            continue;
         }
         days.push((date, vec![event.clone()]));
     }

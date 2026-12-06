@@ -391,7 +391,7 @@ pub async fn require_login(cx: &Cx, body: Body, next: Next<'_>) -> Result<Respon
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("");
             let _ = user_agent;
-            let login = format!("/login?next={}", urlencoding::encode(target).to_string());
+            let login = format!("/login?next={}", urlencoding::encode(target));
             Ok(see_other(login).into_response(cx)?)
         }
     }

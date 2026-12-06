@@ -152,12 +152,11 @@ impl Storage {
             }
             return;
         }
-        if let Ok(path) = self.local_path(key) {
-            if let Err(error) = tokio::fs::remove_file(&path).await {
-                if error.kind() != std::io::ErrorKind::NotFound {
-                    tracing::warn!("local upload delete failed: {error}");
-                }
-            }
+        if let Ok(path) = self.local_path(key)
+            && let Err(error) = tokio::fs::remove_file(&path).await
+            && error.kind() != std::io::ErrorKind::NotFound
+        {
+            tracing::warn!("local upload delete failed: {error}");
         }
     }
 }

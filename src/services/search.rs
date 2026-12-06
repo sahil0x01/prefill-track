@@ -18,9 +18,7 @@ fn pattern(query: &str) -> String {
         .chars()
         .take(120)
         .collect::<String>()
-        .replace('\\', "")
-        .replace('%', "")
-        .replace('_', "");
+        .replace(['\\', '%', '_'], "");
     format!("%{clean}%")
 }
 

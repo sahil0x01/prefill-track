@@ -291,11 +291,7 @@ async fn rail_link(
 
 #[component]
 async fn sidebar_note_row(cx: &Cx, note: &NoteNav, path: &str) -> Result<impl View> {
-    let href = if note.kind == "board" {
-        format!("/notes/{}", note.id)
-    } else {
-        format!("/notes/{}", note.id)
-    };
+    let href = format!("/notes/{}", note.id);
     let class = if path == href {
         "pf-tree-row active"
     } else {

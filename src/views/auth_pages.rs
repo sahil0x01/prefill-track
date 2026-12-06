@@ -513,10 +513,10 @@ pub async fn reset_submit(cx: &Cx, Form(form): Form<ResetForm>) -> Result<SeeOth
 
 #[route(POST "/(app)/logout")]
 pub async fn logout(cx: &Cx) -> Result<SeeOther> {
-    if let Some(cookie) = cookies(cx).get(SESSION_COOKIE) {
-        if let Some((_user, session_id)) = auth::session_user(pool(cx), cookie.value()).await? {
-            auth::end_session(pool(cx), session_id).await?;
-        }
+    if let Some(cookie) = cookies(cx).get(SESSION_COOKIE)
+        && let Some((_user, session_id)) = auth::session_user(pool(cx), cookie.value()).await?
+    {
+        auth::end_session(pool(cx), session_id).await?;
     }
     clear_session_cookie(cx, config(cx));
     Ok(see_other("/login"))

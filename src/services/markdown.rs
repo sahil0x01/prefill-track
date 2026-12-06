@@ -26,7 +26,8 @@ pub struct NoteIndex {
 
 impl NoteIndex {
     pub async fn load(pool: &PgPool, user_id: Uuid) -> Result<Self, sqlx::Error> {
-        let rows: Vec<(Uuid, String, Vec<String>, String, Option<serde_json::Value>)> =
+        type NoteRow = (Uuid, String, Vec<String>, String, Option<serde_json::Value>);
+        let rows: Vec<NoteRow> =
             sqlx::query_as("SELECT id, title, aliases, kind, board FROM notes WHERE user_id = $1")
                 .bind(user_id)
                 .fetch_all(pool)
@@ -301,7 +302,7 @@ fn replace_wikilinks(text: &str, index: &NoteIndex, rendered: &mut RenderedMarkd
                     html_escape::encode_text(display)
                 ));
             } else {
-                let href = format!("/search?q={}", urlencoding::encode(name.trim()).to_string());
+                let href = format!("/search?q={}", urlencoding::encode(name.trim()));
                 output.push_str(&format!(
                     "<a class=\"wikilink missing\" data-wikilink=\"{}\" href=\"{}\">{}</a>",
                     html_escape::encode_double_quoted_attribute(name.trim()),
