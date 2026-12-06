@@ -895,7 +895,7 @@ pub async fn create_journal(cx: &Cx, Form(form): Form<JournalForm>) -> Result<Se
     }
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO journals (user_id, name, description, color) VALUES ($1,$2,$3,$4)
-         ON CONFLICT (user_id, name) DO UPDATE SET updated_at = now() RETURNING id",
+         ON CONFLICT (user_id, name) DO UPDATE SET name = EXCLUDED.name RETURNING id",
     )
     .bind(current(cx).id)
     .bind(name.chars().take(120).collect::<String>())
