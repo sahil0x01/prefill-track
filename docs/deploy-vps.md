@@ -13,8 +13,9 @@ only shared pieces are the Caddy container and its Docker network.
 | `/opt/prefill-code/Caddyfile` | Caddy config shared with the code app |
 
 The compose stack creates `prefill-track-prod_postgres-data` and
-`prefill-track-prod_uploads` volumes. Uploads use the local-disk fallback; set
-the `R2_*` variables in `.env` to use Cloudflare R2 instead.
+`prefill-track-prod_uploads` volumes. Production uses the same Cloudflare R2
+account as `prefill-code` but a separate bucket, `prefill-track`; set the
+`R2_*` variables in `.env` to configure it.
 
 ## First deploy
 
@@ -34,7 +35,9 @@ DATABASE_URL=postgres://prefill:<same password>@track-postgres:5432/prefill
 JOURNAL_ENCRYPTION_KEY=<openssl rand -hex 32>
 APP_BASE_URL=https://track.prefill.here
 SESSION_COOKIE_SECURE=true
-EMAIL_TRANSPORT=log
+EMAIL_TRANSPORT=resend
+RESEND_API_KEY=<Resend key with prefill.here verified>
+EMAIL_FROM=prefill <hi@prefill.here>
 RUST_LOG=prefill=info,topcoat=warn
 ```
 
