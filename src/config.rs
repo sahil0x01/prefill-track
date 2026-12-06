@@ -96,7 +96,7 @@ impl Config {
             _ => EmailTransport::Log,
         };
         let resend_api_key = env::var("RESEND_API_KEY").ok().filter(|v| !v.is_empty());
-        let from = env::var("MAIL_FROM").unwrap_or_else(|_| "prefill <noreply@localhost>".into());
+        let from = env::var("EMAIL_FROM").unwrap_or_else(|_| "prefill <noreply@localhost>".into());
         if transport == EmailTransport::Resend && resend_api_key.is_none() {
             return Err(ConfigError::Missing("RESEND_API_KEY"));
         }
