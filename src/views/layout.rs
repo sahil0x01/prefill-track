@@ -41,7 +41,7 @@ pub async fn auth_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
         <!DOCTYPE html>
         <html lang="en">
             <head>
-                (document_head(&format!("prefill / {title}")))
+                (document_head(&format!("prefill / {title}"), false))
             </head>
             <body class="pf-auth" data-page-title=(title)>
                 <div class="pf-auth-top">

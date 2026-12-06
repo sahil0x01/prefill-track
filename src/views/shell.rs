@@ -667,11 +667,13 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
     let current_path = path(cx);
     let (space, title) = breadcrumb(current_path);
     let (toast, error) = query_flash(cx);
+    let with_editor = (current_path.starts_with("/notes/") && current_path != "/notes/new")
+        || current_path.starts_with("/journal/entry/");
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
             <head>
-                (crate::views::layout::document_head(&format!("{space} / {title}")))
+                (crate::views::layout::document_head(&format!("{space} / {title}"), with_editor))
             </head>
             <body class="pf-app" data-page-title=(title) data-page-space=(space)>
                 <a href="#main" class="skip-link">"Skip to content"</a>
