@@ -233,7 +233,7 @@ pub async fn board_page(cx: &Cx) -> Result<impl View> {
                     <div class="small muted">"Saved automatically after every change. The server validates each object type, size and color, then stores the board JSON on the note."</div>
                     <div class="pf-divider"></div>
                     <div class="row between small"><span class="muted">"Updated"</span><span>(relative_time(record.updated_at, chrono::Utc::now()))</span></div>
-                    <div class="row between small"><span class="muted">"Today"</span><span>(today_for(user))</span></div>
+                    <div class="row between small"><span class="muted">"Today"</span><span>(today_for(user).format("%Y-%m-%d").to_string())</span></div>
                     <div class="row between small"><span class="muted">"Note"</span><a href=(format!("/notes/{}", record.id))>"Open as note"</a></div>
                 </section>
             </div>
