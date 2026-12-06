@@ -38,7 +38,8 @@ fn row(hit: (Uuid, String, String, String)) -> SearchHit {
             "project" => format!("/projects/{}", hit.0),
             "idea" => "/ideas".to_owned(),
             "habit" => format!("/habits/{}", hit.0),
-            _ => "/".to_owned(),
+            "inbox" => "/inbox".to_owned(),
+            _ => "/tasks".to_owned(),
         },
     }
 }

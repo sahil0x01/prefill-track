@@ -348,7 +348,7 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
             <nav class="pf-nav" aria-label="Track">
                 nav_link(href: "/", icon: "today", label: "Today", count: None, active: path == "/")
                 nav_link(href: "/inbox", icon: "inbox", label: "Inbox", count: Some(data.inbox_count), active: path.starts_with("/inbox"))
-                nav_link(href: "/record", icon: "history", label: "Record", count: None, active: path.starts_with("/record"))
+                nav_link(href: "/activity", icon: "history", label: "Record", count: None, active: path.starts_with("/activity"))
                 nav_link(href: "/review", icon: "calendar_view_week", label: "Weekly review", count: None, active: path.starts_with("/review"))
             </nav>
         </div>

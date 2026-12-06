@@ -238,6 +238,12 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
     })
 }
 
+#[route(GET "/(app)/record")]
+pub async fn record_redirect(cx: &Cx) -> Result<SeeOther> {
+    let _ = cx;
+    Ok(see_other("/activity"))
+}
+
 #[route(POST "/(app)/activity/{event_id}/hide")]
 pub async fn hide(cx: &Cx, Form(_form): Form<HideForm>) -> Result<SeeOther> {
     sqlx::query("UPDATE activity_events SET hidden = NOT hidden WHERE id=$1 AND user_id=$2")
