@@ -53,6 +53,8 @@ async fn main() {
         mailer: Arc::new(mailer),
     };
 
+    services::reminders::spawn(app_state.clone());
+
     let router = Router::builder()
         .with(app_state)
         .layer(CookieLayer::new())
