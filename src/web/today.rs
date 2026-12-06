@@ -6,7 +6,6 @@ use topcoat::{
     router::page,
     view::{View, view},
 };
-use uuid::Uuid;
 
 use crate::{
     auth::current,

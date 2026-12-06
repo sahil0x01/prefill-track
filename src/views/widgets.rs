@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::{
     models::{Book, Habit},
-    views::common::{due_label, fmt_day, heat_level, mood_face, progress, protocol_icon, protocol_label, today_for},
+    views::common::{due_label, fmt_day, heat_level, mood_face, progress, protocol_label, today_for},
 };
 
 #[derive(Debug, Clone, FromRow)]

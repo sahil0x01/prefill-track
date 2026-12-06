@@ -349,6 +349,19 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
         }
         _ => {
             let project_id = parse_uuid(form.project_id.as_deref());
+            let mut section_id = parse_uuid(form.section.as_deref());
+            if let (Some(project), Some(section)) = (project_id, section_id) {
+                let belongs: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM project_sections WHERE id=$1 AND project_id=$2)",
+                )
+                .bind(section)
+                .bind(project)
+                .fetch_one(pool)
+                .await?;
+                if !belongs {
+                    section_id = None;
+                }
+            }
             let due_date = form
                 .due_date
                 .as_deref()
@@ -364,11 +377,12 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
                 .take(10)
                 .collect();
             let task_id: Uuid = sqlx::query_scalar(
-                "INSERT INTO tasks (user_id, project_id, title, notes, priority, due_date, labels, source)
-                 VALUES ($1,$2,$3,$4,$5,$6,$7,'inbox') RETURNING id",
+                "INSERT INTO tasks (user_id, project_id, section_id, title, notes, priority, due_date, labels, source)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'inbox') RETURNING id",
             )
             .bind(user.id)
             .bind(project_id)
+            .bind(section_id)
             .bind(item.title.chars().take(500).collect::<String>())
             .bind(item.note.as_str())
             .bind(priority)
