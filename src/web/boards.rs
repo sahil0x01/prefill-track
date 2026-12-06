@@ -267,7 +267,7 @@ pub async fn get_board(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
 #[route(PUT "/(app)/api/boards/{board_id}")]
 pub async fn save_board(cx: &Cx, Json(payload): Json<BoardPayload>) -> Result<(StatusCode, Json<Value>)> {
     let board = validate_board(payload.board);
-    let note = match save_board_note(pool(cx), current(cx).id, board_id(cx)?, board).await {
+    let note = match save_board_note(pool(cx), current(cx).id, *board_id(cx)?, board).await {
         Ok(note) => note,
         Err(sqlx::Error::RowNotFound) => {
             return Ok((StatusCode::NOT_FOUND, Json(json!({ "error": "Board not found." }))));
@@ -276,7 +276,8 @@ pub async fn save_board(cx: &Cx, Json(payload): Json<BoardPayload>) -> Result<(S
     };
     let objects = note
         .board
-        .get("objects")
+        .as_ref()
+        .and_then(|board| board.get("objects"))
         .and_then(Value::as_array)
         .map(|objects| objects.len())
         .unwrap_or(0);

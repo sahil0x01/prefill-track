@@ -26,8 +26,8 @@ use crate::{
     },
     state::{config, pool},
     views::common::{
-        flash_url, fmt_day, fmt_day_year, fmt_long_date, mood_label, query_value, relative_time,
-        streak_for_dates, today_for, truncate_chars,
+        energy_label, flash_url, fmt_day, fmt_day_year, fmt_long_date, mood_label, query_value,
+        relative_time, streak_for_dates, today_for, truncate_chars,
     },
 };
 
@@ -402,7 +402,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
                                         <div class="row between tiny muted">
                                             <span>
                                                 if let Some(mood) = entry.mood { <span class="pf-mood-pill">(mood_label(mood))</span> }
-                                                if let Some(energy) = entry.energy { <span>(format!(" · energy {}", energy))</span> }
+                                                if let Some(energy) = entry.energy { <span>(format!(" · {}", energy_label(energy)))</span> }
                                             </span>
                                             <span>(format!("{} words", entry.word_count))</span>
                                         </div>
@@ -743,7 +743,7 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
                                     }
                                 </div>
                                 <div class="row between small"><span class="muted">"Energy"</span><span>
-                                    if let Some(energy) = record.energy { (energy.to_string()) } else { ("—".to_owned()) }
+                                    if let Some(energy) = record.energy { (energy_label(energy)) } else { ("—") }
                                 </span></div>
                                 <input class="pf-input" name="energy" type="number" min="1" max="5" value=(record.energy.map(|v| v.to_string()).unwrap_or_default()) placeholder="Energy 1–5" aria-label="Energy">
                             </form>

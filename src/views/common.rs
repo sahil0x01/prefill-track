@@ -63,18 +63,8 @@ pub fn fmt_day_year(date: NaiveDate) -> String {
     date.format("%a %-d %b %Y").to_string()
 }
 
-pub fn fmt_date(date: NaiveDate) -> String {
-    date.format("%Y-%m-%d").to_string()
-}
-
 pub fn fmt_long_date(date: NaiveDate) -> String {
     date.format("%A, %-d %B %Y").to_string()
-}
-
-pub fn fmt_month(year: i32, month: u32) -> String {
-    NaiveDate::from_ymd_opt(year, month, 1)
-        .map(|date| date.format("%B %Y").to_string())
-        .unwrap_or_else(|| format!("{year}-{month:02}"))
 }
 
 pub fn fmt_time(time: NaiveTime) -> String {
@@ -186,10 +176,6 @@ pub fn heat_level(count: i64, max: i64) -> u8 {
     }
 }
 
-pub fn plural(count: i64, one: &str, many: &str) -> String {
-    format!("{count} {}", if count == 1 { one } else { many })
-}
-
 pub fn truncate_chars(value: &str, limit: usize) -> String {
     let cleaned = value.split_whitespace().collect::<Vec<_>>().join(" ");
     if cleaned.chars().count() <= limit {
@@ -250,34 +236,6 @@ pub fn initials(email: &str, display_name: &str) -> String {
         .to_uppercase()
 }
 
-pub fn calendar_cells(year: i32, month: u32) -> Vec<Option<NaiveDate>> {
-    let first = chrono::NaiveDate::from_ymd_opt(year, month, 1);
-    let Some(first) = first else {
-        return vec![];
-    };
-    let offset = first.weekday().num_days_from_monday() as usize;
-    let days = days_in_month(year, month);
-    let mut cells = vec![None; offset];
-    for day in 1..=days {
-        cells.push(NaiveDate::from_ymd_opt(year, month, day));
-    }
-    while cells.len() % 7 != 0 {
-        cells.push(None);
-    }
-    cells
-}
-
-pub fn days_in_month(year: i32, month: u32) -> u32 {
-    let next = if month == 12 {
-        NaiveDate::from_ymd_opt(year + 1, 1, 1)
-    } else {
-        NaiveDate::from_ymd_opt(year, month + 1, 1)
-    };
-    next.and_then(|date| date.pred_opt())
-        .map(|date| date.day())
-        .unwrap_or(31)
-}
-
 pub fn relative_time(then: chrono::DateTime<Utc>, now: chrono::DateTime<Utc>) -> String {
     let delta = now.signed_duration_since(then);
     if delta.num_minutes() < 1 {
@@ -332,22 +290,6 @@ pub fn sanitize_filename(name: &str) -> String {
     }
 }
 
-pub fn edit_distance(a: &str, b: &str) -> usize {
-    let b_chars: Vec<char> = b.chars().collect();
-    let mut previous: Vec<usize> = (0..=b_chars.len()).collect();
-    for (i, a_char) in a.chars().enumerate() {
-        let mut current = vec![i + 1];
-        for (j, b_char) in b_chars.iter().enumerate() {
-            let insert = current[j] + 1;
-            let delete = previous[j + 1] + 1;
-            let replace = previous[j] + usize::from(a_char != *b_char);
-            current.push(insert.min(delete).min(replace));
-        }
-        previous = current;
-    }
-    previous[b_chars.len()]
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -371,13 +313,6 @@ mod tests {
             week_start_for(date, 0),
             NaiveDate::from_ymd_opt(2026, 12, 6).unwrap()
         );
-    }
-
-    #[test]
-    fn calendar_has_whole_weeks() {
-        let cells = calendar_cells(2026, 12);
-        assert_eq!(cells.len() % 7, 0);
-        assert_eq!(cells.iter().filter(|c| c.is_some()).count(), 31);
     }
 
     #[test]
