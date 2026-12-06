@@ -20,7 +20,7 @@ pub fn spawn(state: AppState) {
 async fn run_once(state: &AppState) -> Result<(), sqlx::Error> {
     let users: Vec<(Uuid, String, String, chrono::NaiveTime, String)> = sqlx::query_as(
         "SELECT id, email, display_name, evening_nudge, timezone FROM users
-         WHERE reminders_enabled AND deleted_at IS NULL",
+         WHERE reminders_enabled AND evening_nudge IS NOT NULL",
     )
     .fetch_all(&state.pool)
     .await?;
