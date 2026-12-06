@@ -6,8 +6,9 @@ use topcoat::{
     router::{
         content::Form,
         error::{SeeOther, see_other},
-        path_param, route,
+        page, path_param, route,
     },
+    view::{View, view},
 };
 use uuid::Uuid;
 
@@ -15,8 +16,8 @@ use crate::{
     auth::{current, log_activity},
     state::pool,
     views::{
-        common::flash_url,
-        widgets::TaskDisplay,
+        common::{flash_url, fmt_day, query_value, today_for},
+        widgets::{TaskDisplay, task_row},
     },
     web::quick_add::safe_return,
 };
@@ -296,6 +297,148 @@ pub async fn delete_task(cx: &Cx, Form(form): Form<DeleteTaskForm>) -> Result<Se
         .map(|title| format!("Deleted “{title}”."))
         .unwrap_or_else(|| "Task deleted.".into());
     Ok(see_other(flash_url(&redirect, Some(&message), None)))
+}
+
+#[page("/(app)/tasks")]
+pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let focus = query_value(cx, "focus").is_some();
+    let tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
+        "{TASK_SELECT} WHERE t.user_id=$1 ORDER BY t.completed, t.due_date NULLS LAST, t.priority, t.sort_order"
+    ))
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let projects: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT id, name FROM projects WHERE user_id=$1 AND status='active' ORDER BY lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let today = today_for(user);
+    let open: Vec<TaskDisplay> = tasks.iter().filter(|task| !task.completed).cloned().collect();
+    let done: Vec<TaskDisplay> = tasks.iter().filter(|task| task.completed).cloned().collect();
+    let overdue: Vec<TaskDisplay> = open
+        .iter()
+        .filter(|task| task.due_date.map(|date| date < today).unwrap_or(false))
+        .cloned()
+        .collect();
+    let due_today: Vec<TaskDisplay> = open
+        .iter()
+        .filter(|task| task.due_date == Some(today))
+        .cloned()
+        .collect();
+    let focus_tasks: Vec<TaskDisplay> = open.iter().filter(|task| task.is_focus).cloned().collect();
+    let later: Vec<TaskDisplay> = open
+        .iter()
+        .filter(|task| task.due_date.map(|date| date > today).unwrap_or(false))
+        .cloned()
+        .collect();
+    let someday: Vec<TaskDisplay> = open
+        .iter()
+        .filter(|task| task.due_date.is_none())
+        .cloned()
+        .collect();
+
+    Ok(view! {
+        <div class="pf-content-grid">
+            <div class="pf-content-main">
+                <div class="pf-page-head">
+                    <div><div class="pf-eyebrow">"Track / Tasks"</div><h1 class="pf-page-title display">"Tasks"</h1><p class="pf-page-sub">"Every open task in one list. Today is the shortlist; this is the whole board."</p></div>
+                    <div class="pf-actions"><a class="pf-btn ghost" href="/"><span class="icon icon-sm">"today"</span>"Today"</a><button class="pf-btn primary" type="button" data-open-quick-add="true"><span class="icon icon-sm">"add"</span>"Quick add"</button></div>
+                </div>
+
+                <form method="post" action="/tasks" class="pf-create-row" style="max-width:none;margin-bottom:16px">
+                    <input type="hidden" name="redirect" value="/tasks">
+                    <input name="title" placeholder="Add a task…" required="true" maxlength="500" aria-label="Task title">
+                    <select class="pf-select" name="project_id" aria-label="Project" style="width:auto;min-height:28px">
+                        <option value="">"No project"</option>
+                        for project in &projects {
+                            <option value=(project.0.to_string())>(project.1.as_str())</option>
+                        }
+                    </select>
+                    <select class="pf-select" name="priority" aria-label="Priority" style="width:auto;min-height:28px">
+                        <option value="2">"P2"</option><option value="1">"P1"</option><option value="3">"P3"</option><option value="4">"P4"</option>
+                    </select>
+                    <input class="pf-input" type="date" name="due_date" aria-label="Due date" style="width:130px">
+                    <label class="pf-checkline"><input type="checkbox" name="is_focus" value="true">" Focus"</label>
+                    <button type="submit">"Add"</button>
+                </form>
+
+                <div class="pf-grid-4" style="margin-bottom:18px">
+                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(open.len())</span><span class="label">"Open"</span></div></div>
+                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(overdue.len())</span><span class="label">"Overdue"</span></div></div>
+                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(due_today.len())</span><span class="label">"Due today"</span></div></div>
+                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(done.len())</span><span class="label">"Completed"</span></div></div>
+                </div>
+
+                if focus {
+                    <section class="pf-section" style="margin-top:0"><div class="pf-section-head"><div class="pf-section-title">"Focus"</div><span class="tiny muted">"starred"</span></div><div class="pf-card flush">
+                        if focus_tasks.is_empty() {
+                            <div class="pf-empty" style="border:0"><div class="pf-empty-title">"No focus tasks"</div><p class="pf-empty-copy">"Star a task from Today to pin it here."</p></div>
+                        } else {
+                            for task in &focus_tasks { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        }
+                    </div></section>
+                }
+
+                <section class="pf-section" style="margin-top:0">
+                    <div class="pf-section-head"><div class="pf-section-title">"Overdue" <span class="muted">(overdue.len())</span></div></div>
+                    <div class="pf-card flush">
+                        if overdue.is_empty() {
+                            <div class="pf-empty inline"><span>"Nothing overdue."</span></div>
+                        } else {
+                            for task in &overdue { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        }
+                    </div>
+                </section>
+
+                <section class="pf-section">
+                    <div class="pf-section-head"><div class="pf-section-title">"Today" <span class="muted">(due_today.len())</span></div><span class="tiny muted">(fmt_day(today))</span></div>
+                    <div class="pf-card flush">
+                        if due_today.is_empty() {
+                            <div class="pf-empty inline"><span>"Nothing due today. Pull something from later or add one above."</span></div>
+                        } else {
+                            for task in &due_today { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        }
+                    </div>
+                </section>
+
+                <section class="pf-section">
+                    <div class="pf-section-head"><div class="pf-section-title">"Later" <span class="muted">(later.len())</span></div></div>
+                    <div class="pf-card flush">
+                        if later.is_empty() { <div class="pf-empty inline"><span>"Nothing scheduled ahead."</span></div> } else {
+                            for task in &later { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        }
+                    </div>
+                </section>
+
+                <section class="pf-section">
+                    <div class="pf-section-head"><div class="pf-section-title">"No date" <span class="muted">(someday.len())</span></div></div>
+                    <div class="pf-card flush">
+                        if someday.is_empty() { <div class="pf-empty inline"><span>"Everything has a date."</span></div> } else {
+                            for task in &someday { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        }
+                    </div>
+                </section>
+
+                if !done.is_empty() {
+                    <details class="pf-section">
+                        <summary class="pf-section-title" style="cursor:pointer">(format!("Completed · {}", done.len()))</summary>
+                        <div class="pf-card flush" style="margin-top:8px">
+                            for task in &done { task_row(task: task.clone(), redirect: "/tasks", show_project: true) }
+                        </div>
+                    </details>
+                }
+            </div>
+            <aside class="pf-context">
+                <div class="pf-context-head"><span>"TASKS"</span><span class="tiny muted">(format!("{} total", tasks.len()))</span></div>
+                <div class="pf-context-section"><h3>"Rule"</h3><div class="pf-card compact small muted">"Today holds a shortlist. This page is the full list. Every task belongs to at most one project."</div></div>
+                <div class="pf-context-section"><h3>"Jump"</h3><div class="pf-card compact stack" style="gap:6px"><a href="/inbox" class="row small"><span class="icon icon-sm">"inbox"</span>"Inbox"</a><a href="/projects" class="row small"><span class="icon icon-sm">"folder_open"</span>"Projects"</a><a href="/review" class="row small"><span class="icon icon-sm">"calendar_view_week"</span>"Review"</a></div></div>
+            </aside>
+        </div>
+    })
 }
 
 #[route(POST "/(app)/tasks/{task_id}/move")]
