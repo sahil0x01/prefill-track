@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Datelike, Duration, Utc};
+use chrono::{Duration, Utc};
 use serde::Deserialize;
 use topcoat::{
     Result,
@@ -245,19 +245,4 @@ pub async fn hide(cx: &Cx, Form(_form): Form<HideForm>) -> Result<SeeOther> {
         .execute(pool(cx))
         .await?;
     Ok(see_other(flash_url("/activity", Some("Activity updated"), None)))
-}
-
-#[allow(dead_code)]
-fn event_day(event: &ActivityEvent) -> chrono::NaiveDate {
-    event.occurred_at.date_naive()
-}
-
-#[allow(dead_code)]
-fn later_than(now: DateTime<Utc>, days: i64) -> DateTime<Utc> {
-    now - Duration::days(days)
-}
-
-#[allow(dead_code)]
-fn year_of(date: chrono::NaiveDate) -> i32 {
-    date.year()
 }
