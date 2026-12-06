@@ -286,7 +286,7 @@ pub async fn habits(cx: &Cx) -> Result<impl View> {
 }
 
 #[page("/(app)/habits/{habit_id}")]
-pub async fn habit(cx: &Cx) -> Result<impl View> {
+pub async fn habit_detail(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
     let habit: Option<Habit> = sqlx::query_as("SELECT * FROM habits WHERE id = $1 AND user_id = $2")
