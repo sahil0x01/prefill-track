@@ -17,7 +17,6 @@ use crate::{
     services::notes::create_note,
     state::pool,
     views::common::{fmt_day_year, flash_url, relative_time, truncate_chars},
-    views::shell::app_layout,
 };
 
 path_param!(item_id: Uuid else not_found);
@@ -92,8 +91,6 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
     .fetch_one(pool)
     .await?;
 
-    let layout = app_layout;
-    let _ = layout;
     Ok(view! {
         <div class="pf-content-grid">
             <div class="pf-content-main">
@@ -273,7 +270,7 @@ pub async fn capture(cx: &Cx, Form(form): Form<CaptureForm>) -> Result<SeeOther>
         None,
         None,
     )
-    .await?;
+    .await;
     Ok(see_other(flash_url(&return_to(form.redirect.as_deref()), Some("Captured to inbox"), None)))
 }
 
@@ -320,8 +317,8 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             };
             match create_note(pool, user.id, &item.title, "note", None, &body, None).await {
                 Ok(note) => {
-                    mark_triaged(pool, user.id, item.id).await?;
-                    log_activity(pool, user.id, "inbox.triage", "Triaged to note", &item.title, Some("note"), Some(note.id)).await?;
+                    mark_triaged(pool, user.id, item.id).await;
+                    log_activity(pool, user.id, "inbox.triage", "Triaged to note", &item.title, Some("note"), Some(note.id)).await;
                     return Ok(see_other(flash_url(
                         &format!("/notes/{}", note.id),
                         Some("Turned into a note"),
@@ -345,9 +342,9 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             .bind(item.title.chars().take(300).collect::<String>())
             .bind(item.note.as_str())
             .fetch_one(pool)
-            .await?;
-            mark_triaged(pool, user.id, item.id).await?;
-            log_activity(pool, user.id, "inbox.triage", "Triaged to idea", &item.title, Some("idea"), Some(idea_id)).await?;
+            .await;
+            mark_triaged(pool, user.id, item.id).await;
+            log_activity(pool, user.id, "inbox.triage", "Triaged to idea", &item.title, Some("idea"), Some(idea_id)).await;
             return Ok(see_other(flash_url("/ideas", Some("Saved as an idea"), None)));
         }
         _ => {
@@ -378,9 +375,9 @@ pub async fn triage(cx: &Cx, Form(form): Form<TriageForm>) -> Result<SeeOther> {
             .bind(due_date)
             .bind(&labels)
             .fetch_one(pool)
-            .await?;
-            mark_triaged(pool, user.id, item.id).await?;
-            log_activity(pool, user.id, "inbox.triage", "Triaged to task", &item.title, Some("task"), Some(task_id)).await?;
+            .await;
+            mark_triaged(pool, user.id, item.id).await;
+            log_activity(pool, user.id, "inbox.triage", "Triaged to task", &item.title, Some("task"), Some(task_id)).await;
             let destination = match project_id {
                 Some(project) => format!("/projects/{project}"),
                 None => "/inbox".to_owned(),
@@ -397,7 +394,7 @@ async fn mark_triaged(pool: &sqlx::PgPool, user_id: Uuid, item_id: Uuid) -> Resu
     .bind(item_id)
     .bind(user_id)
     .execute(pool)
-    .await?;
+    .await;
     Ok(())
 }
 
