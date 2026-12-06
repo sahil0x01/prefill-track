@@ -211,7 +211,7 @@ pub async fn journal_setup(cx: &Cx) -> Result<impl View> {
 pub async fn journal_page(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journal = owned_journal(cx, journal_id(cx)?).await?;
+    let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -229,7 +229,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
     } else {
         Vec::new()
     };
-    let today_entry = entries.iter().find(|entry| entry.entry_date == today);
+    let todays_entry = entries.iter().find(|entry| entry.entry_date == today);
     let dates: Vec<NaiveDate> = entries.iter().map(|entry| entry.entry_date).collect();
     let streak = streak_for_dates(today, &dates);
     let total_words: i64 = entries.iter().map(|entry| i64::from(entry.word_count)).sum();
@@ -307,7 +307,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
                         </form>
                     </div>
                 } else {
-                    if let Some(entry) = today_entry {
+                    if let Some(entry) = todays_entry {
                         <section class="pf-card today" style="margin-bottom:18px">
                             <div class="pf-card-head">
                                 <span class="pf-card-title">"Today · "(fmt_long_date(today))</span>
@@ -452,7 +452,7 @@ pub async fn journal_page(cx: &Cx) -> Result<impl View> {
 pub async fn journal_calendar(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journal = owned_journal(cx, journal_id(cx)?).await?;
+    let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -548,7 +548,7 @@ pub async fn journal_calendar(cx: &Cx) -> Result<impl View> {
     })
 }
 
-#[page("/(app)/journal/entry/new")]
+#[route(GET "/(app)/journal/entry/new")]
 pub async fn new_entry_page(cx: &Cx) -> Result<SeeOther> {
     let Some(journal_id) = query_value(cx, "journal").and_then(|value| Uuid::parse_str(&value).ok()) else {
         return Ok(see_other("/journal"));
@@ -627,7 +627,7 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
     let key = journal_key(cx);
-    let entry: Option<JournalEntry> = load_entry(pool, &key, user.id, entry_id(cx)?).await.ok().flatten();
+    let entry: Option<JournalEntry> = load_entry(pool, &key, user.id, *entry_id(cx)?).await.ok();
     let Some(record) = entry else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -743,7 +743,7 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
                                     }
                                 </div>
                                 <div class="row between small"><span class="muted">"Energy"</span><span>
-                                    if let Some(energy) = record.energy { (energy.to_string()) } else { "—".to_owned() }
+                                    if let Some(energy) = record.energy { (energy.to_string()) } else { ("—".to_owned()) }
                                 </span></div>
                                 <input class="pf-input" name="energy" type="number" min="1" max="5" value=(record.energy.map(|v| v.to_string()).unwrap_or_default()) placeholder="Energy 1–5" aria-label="Energy">
                             </form>
@@ -792,7 +792,7 @@ pub async fn save_api(cx: &Cx, Json(payload): Json<SavePayload>) -> Result<(Stat
     let pool = pool(cx);
     let user = current(cx);
     let key = journal_key(cx);
-    let existing = load_entry(pool, &key, user.id, entry_id(cx)?).await.ok().flatten();
+    let existing = load_entry(pool, &key, user.id, *entry_id(cx)?).await.ok();
     let Some(record) = existing else {
         return Ok((StatusCode::NOT_FOUND, Json(serde_json::json!({ "error": "Entry not found." }))));
     };
@@ -917,7 +917,7 @@ pub async fn create_journal(cx: &Cx, Form(form): Form<JournalForm>) -> Result<Se
 pub async fn journal_settings(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
     let user = current(cx);
-    let journal = owned_journal(cx, journal_id(cx)?).await?;
+    let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
         return Err(topcoat::router::error::not_found().into());
     };
@@ -978,7 +978,7 @@ pub async fn journal_settings(cx: &Cx) -> Result<impl View> {
 pub async fn update_journal(cx: &Cx, Form(form): Form<JournalSettingsForm>) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
-    let journal = owned_journal(cx, journal_id(cx)?).await?;
+    let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
         return Ok(see_other(flash_url("/journal", None, Some("Journal not found."))));
     };
@@ -1045,7 +1045,7 @@ pub async fn update_journal(cx: &Cx, Form(form): Form<JournalSettingsForm>) -> R
 pub async fn unlock_journal(cx: &Cx, Form(form): Form<UnlockForm>) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
-    let journal = owned_journal(cx, journal_id(cx)?).await?;
+    let journal = owned_journal(cx, *journal_id(cx)?).await?;
     let Some(record) = journal else {
         return Ok(see_other(flash_url("/journal", None, Some("Journal not found."))));
     };

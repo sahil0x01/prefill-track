@@ -5,6 +5,7 @@ pub mod habits;
 pub mod health;
 pub mod ideas;
 pub mod inbox;
+pub mod journal;
 pub mod library;
 pub mod media;
 pub mod notes;
