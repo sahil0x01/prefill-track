@@ -344,7 +344,6 @@ class RichEditor {
     this.initTitle();
     this.initToolbar();
     this.initUploadButtons();
-    this.initWikiSuggest();
     setInterval(() => {
       if (this.dirty) this.save();
     }, 30000);
