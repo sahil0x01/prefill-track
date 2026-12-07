@@ -20,7 +20,11 @@ x-logging: &logging
     max-file: "5"
 
 services:
-  app:
+  # Named `track-app`, not `app`: this stack joins prefill-code's Docker network,
+  # where the code stack already owns the `app` alias. Naming this service `app`
+  # adds a second `app` DNS entry there, so Caddy's `reverse_proxy app:3000`
+  # round-robins between code.prefill.here and track.prefill.here.
+  track-app:
     build:
       context: .
       dockerfile: Dockerfile

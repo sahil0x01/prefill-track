@@ -4,6 +4,16 @@ Production runs at <https://track.prefill.here> on the Racknerd VPS that already
 serves `code.prefill.here`. The track stack is separate from the code stack; the
 only shared pieces are the Caddy container and its Docker network.
 
+> **Keep the app service named `track-app`.** This stack joins
+> `prefill-code-prod_default`, where the code stack already has a service named
+> `app`. Naming this service `app` registers a second `app` DNS alias on that
+> network, and Caddy's `code.prefill.here` site (`reverse_proxy app:3000`) then
+> round-robins between the code and track apps, so `code.prefill.here`
+> intermittently serves the track app. Caddy must reach this stack through the
+> `track` alias (`reverse_proxy track:3000`); never add an `app` alias. Any new
+> service joining this network also needs a unique name (e.g.
+> `track-postgres`, not `postgres`).
+
 ## Layout on the server
 
 | Path | Purpose |
