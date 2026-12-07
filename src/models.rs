@@ -39,6 +39,7 @@ pub struct Project {
     pub description: String,
     pub status: String,
     pub default_view: String,
+    pub last_view: Option<String>,
     pub color: String,
     pub updated_at: DateTime<Utc>,
 }

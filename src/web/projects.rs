@@ -32,7 +32,6 @@ pub struct ProjectForm {
     pub name: String,
     pub description: Option<String>,
     pub area_id: Option<String>,
-    pub default_view: Option<String>,
     pub color: Option<String>,
     pub redirect: Option<String>,
 }
@@ -43,7 +42,6 @@ pub struct ProjectUpdateForm {
     pub description: Option<String>,
     pub area_id: Option<String>,
     pub status: Option<String>,
-    pub default_view: Option<String>,
     pub color: Option<String>,
 }
 
@@ -124,7 +122,8 @@ pub struct ProjectCard {
     pub done_tasks: i64,
 }
 
-const PROJECT_CARD_SELECT: &str = "SELECT p.id, p.name, p.description, p.status, p.default_view, p.color,
+const PROJECT_CARD_SELECT: &str = "SELECT p.id, p.name, p.description, p.status,
+        COALESCE(p.last_view, 'board') AS default_view, p.color,
         p.area_id, a.name AS area_name,
         (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id AND NOT t.completed) AS open_tasks,
         (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id AND t.completed) AS done_tasks
@@ -216,13 +215,9 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
                                 </div>
                             </div>
                             <div class="pf-field-row">
-                                <label for="project-view">"Default view"</label>
+                                <label for="project-color">"Color"</label>
                                 <div class="value">
-                                    <select id="project-view" class="pf-select" name="default_view">
-                                        <option value="list">"List"</option>
-                                        <option value="board">"Board"</option>
-                                    </select>
-                                    <select class="pf-select" name="color" aria-label="Color" style="max-width:110px">
+                                    <select id="project-color" class="pf-select" name="color" aria-label="Color" style="max-width:110px">
                                         <option value="dot-cyan">"Cyan"</option>
                                         <option value="dot-blue">"Blue"</option>
                                         <option value="dot-purple">"Purple"</option>
@@ -233,7 +228,7 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
                                 </div>
                             </div>
                             <div class="row between">
-                                <span class="hint">"Projects start empty. Add tasks from the project page or triage the inbox."</span>
+                                <span class="hint">"Starts on the board. The app remembers whichever view you used last."</span>
                                 <button class="pf-btn primary" type="submit">"Create project"</button>
                             </div>
                         </form>
@@ -403,15 +398,10 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
             Some("Give the project a name."),
         )));
     }
-    let view = if form.default_view.as_deref() == Some("board") {
-        "board"
-    } else {
-        "list"
-    };
     let area_id = valid_area(pool, user.id, form.area_id.as_deref()).await?;
     let created_id: Uuid = sqlx::query_scalar(
         "INSERT INTO projects (user_id, area_id, name, description, default_view, color)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+         VALUES ($1,$2,$3,$4,'board',$5) RETURNING id",
     )
     .bind(user.id)
     .bind(area_id)
@@ -423,7 +413,6 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
             .take(1000)
             .collect::<String>(),
     )
-    .bind(view)
     .bind(allowed_color(form.color.as_deref()))
     .fetch_one(pool)
     .await?;
@@ -451,15 +440,10 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
         Some("completed") => "completed",
         _ => "active",
     };
-    let view = if form.default_view.as_deref() == Some("board") {
-        "board"
-    } else {
-        "list"
-    };
     let area_id = valid_area(pool(cx), current(cx).id, form.area_id.as_deref()).await?;
     let result = sqlx::query(
-        "UPDATE projects SET name=$3, description=$4, area_id=$5, status=$6, default_view=$7,
-            color=$8, updated_at=now() WHERE id=$1 AND user_id=$2",
+        "UPDATE projects SET name=$3, description=$4, area_id=$5, status=$6,
+            color=$7, updated_at=now() WHERE id=$1 AND user_id=$2",
     )
     .bind(project_id(cx)?)
     .bind(current(cx).id)
@@ -473,7 +457,6 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
     )
     .bind(area_id)
     .bind(status)
-    .bind(view)
     .bind(allowed_color(form.color.as_deref()))
     .execute(pool(cx))
     .await?;
@@ -815,9 +798,23 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
             (section.clone(), column_tasks)
         })
         .collect();
-    let view_mode = crate::views::common::query_value(cx, "view")
-        .unwrap_or_else(|| record.default_view.clone());
+    let explicit_view = crate::views::common::query_value(cx, "view")
+        .filter(|view| matches!(view.as_str(), "list" | "board"));
+    let view_mode = explicit_view
+        .clone()
+        .or_else(|| record.last_view.clone())
+        .unwrap_or_else(|| "board".to_owned());
     let board = view_mode == "board";
+    if let Some(explicit) = &explicit_view
+        && record.last_view.as_deref() != Some(explicit.as_str())
+    {
+        sqlx::query("UPDATE projects SET last_view=$3 WHERE id=$1 AND user_id=$2")
+            .bind(record.id)
+            .bind(user.id)
+            .bind(explicit)
+            .execute(pool)
+            .await?;
+    }
     let today = today_for(user);
     let redirect = format!("/projects/{}", record.id);
     let task_redirect = if board {
@@ -846,7 +843,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     </div>
                     <div class="pf-actions">
                         <div class="pf-segmented">
-                            <a href=(format!("/projects/{}", record.id)) class=(if !board { "active" } else { "" })>"List"</a>
+                            <a href=(format!("/projects/{}?view=list", record.id)) class=(if !board { "active" } else { "" })>"List"</a>
                             <a href=(format!("/projects/{}?view=board", record.id)) class=(if board { "active" } else { "" })>"Board"</a>
                         </div>
                         <button class="pf-btn primary" type="button" data-open-quick-add="true">
@@ -1112,15 +1109,11 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                         <option value="paused" if record.status == "paused" { selected="true" }>"Paused"</option>
                                         <option value="completed" if record.status == "completed" { selected="true" }>"Completed"</option>
                                     </select>
-                                    <select class="pf-select" name="default_view" aria-label="Default view">
-                                        <option value="list" if record.default_view == "list" { selected="true" }>"List"</option>
-                                        <option value="board" if record.default_view == "board" { selected="true" }>"Board"</option>
-                                    </select>
                                     <input class="pf-input" name="color" value=(record.color.as_str()) aria-label="Color" style="max-width:110px">
                                 </div>
                             </div>
                             <div class="row between">
-                                <span class="hint">"Deleting the project keeps its tasks but removes their project link."</span>
+                                <span class="hint">"The last view you used is remembered. Deleting keeps its tasks without the project link."</span>
                                 <button class="pf-btn primary" type="submit">"Save project"</button>
                             </div>
                         </form>
