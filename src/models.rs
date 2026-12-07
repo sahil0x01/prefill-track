@@ -47,6 +47,7 @@ pub struct Project {
 pub struct ProjectSection {
     pub id: Uuid,
     pub name: String,
+    pub is_done: bool,
 }
 
 #[derive(Debug, Clone, FromRow)]

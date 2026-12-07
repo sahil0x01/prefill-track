@@ -1,6 +1,4 @@
-use std::collections::HashMap;
-
-use chrono::{NaiveDate, Utc};
+use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use topcoat::{
@@ -24,16 +22,18 @@ use crate::{
         notes::{comma_list, create_note, properties_from_fields, rename_note, save_markdown},
     },
     state::pool,
-    views::common::{
-        flash_url, fmt_day, fmt_day_year, initials, query_value, relative_time, today_for,
-        truncate_chars, trusted,
+    views::{
+        common::{
+            flash_url, fmt_day, fmt_day_year, initials, query_value, relative_time, today_for,
+            truncate_chars, trusted,
+        },
+        widgets::editor_toolbar,
     },
 };
 
 path_param!(note_id: Uuid else not_found);
 path_param!(folder_id: Uuid else not_found);
 path_param!(template_id: Uuid else not_found);
-path_param!(day: String else not_found);
 
 #[derive(Debug, Deserialize)]
 pub struct CreateNoteForm {
@@ -41,6 +41,12 @@ pub struct CreateNoteForm {
     pub kind: Option<String>,
     pub folder_id: Option<String>,
     pub redirect: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct QuickNoteForm {
+    pub kind: Option<String>,
+    pub folder_id: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -93,7 +99,6 @@ pub struct FolderRow {
     pub id: Uuid,
     pub name: String,
     pub depth: i32,
-    pub parent_id: Option<Uuid>,
 }
 
 fn folder_rows(folders: &[Folder]) -> Vec<FolderRow> {
@@ -108,7 +113,6 @@ fn folder_rows(folders: &[Folder]) -> Vec<FolderRow> {
                 id: folder.id,
                 name: folder.name.clone(),
                 depth,
-                parent_id: folder.parent_id,
             });
             walk(folders, Some(folder.id), depth + 1, rows);
         }
@@ -159,91 +163,9 @@ fn note_excerpt(note: &Note) -> String {
     crate::services::markdown::excerpt(&note.content_md, 180)
 }
 
-fn kind_icon(kind: &str) -> &'static str {
-    match kind {
-        "board" => "dashboard",
-        "template" => "content_copy",
-        "daily" => "calendar_today",
-        _ => "description",
-    }
-}
-
 #[page("/(app)/notes")]
 pub async fn notes(cx: &Cx) -> Result<impl View> {
-    let pool = pool(cx);
-    let user = current(cx);
-    let folders: Vec<Folder> =
-        sqlx::query_as("SELECT * FROM folders WHERE user_id=$1 ORDER BY sort_order, lower(name)")
-            .bind(user.id)
-            .fetch_all(pool)
-            .await?;
-    let rows = folder_rows(&folders);
-    let all_notes: Vec<Note> = sqlx::query_as(
-        "SELECT * FROM notes WHERE user_id=$1 AND kind != 'daily' ORDER BY is_pinned DESC, updated_at DESC LIMIT 800",
-    )
-    .bind(user.id)
-    .fetch_all(pool)
-    .await?;
-    let daily_note_today: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2",
-    )
-    .bind(user.id)
-    .bind(today_for(user))
-    .fetch_optional(pool)
-    .await?;
-    let selected_folder = query_value(cx, "folder").and_then(|value| Uuid::parse_str(&value).ok());
-    let selected_tag = query_value(cx, "tag");
-    let selected_kind = query_value(cx, "kind");
-    let search = query_value(cx, "q").unwrap_or_default();
-    let needle = search.to_lowercase();
-    let filtered: Vec<Note> = all_notes
-        .iter()
-        .filter(|entry| {
-            selected_folder
-                .map(|folder| entry.folder_id == Some(folder))
-                .unwrap_or(true)
-        })
-        .filter(|entry| {
-            selected_tag
-                .as_ref()
-                .map(|tag| entry.tags.iter().any(|value| value == tag))
-                .unwrap_or(true)
-        })
-        .filter(|entry| {
-            selected_kind
-                .as_deref()
-                .map(|kind| entry.kind == kind)
-                .unwrap_or(true)
-        })
-        .filter(|entry| {
-            needle.is_empty()
-                || entry.title.to_lowercase().contains(&needle)
-                || entry.content_md.to_lowercase().contains(&needle)
-                || entry
-                    .tags
-                    .iter()
-                    .any(|tag| tag.to_lowercase().contains(&needle))
-        })
-        .cloned()
-        .collect();
-    let mut tag_counts: HashMap<String, i64> = HashMap::new();
-    for entry in &all_notes {
-        for tag in &entry.tags {
-            *tag_counts.entry(tag.clone()).or_insert(0) += 1;
-        }
-    }
-    let mut tags: Vec<(String, i64)> = tag_counts.into_iter().collect();
-    tags.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-    let now = Utc::now();
-    let boards = all_notes
-        .iter()
-        .filter(|entry| entry.kind == "board")
-        .count();
-    let template_count = all_notes
-        .iter()
-        .filter(|entry| entry.kind == "template")
-        .count();
-
+    let _ = cx;
     Ok(view! {
         <div class="pf-content-grid">
             <div class="pf-content-main">
@@ -251,223 +173,57 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                     <div>
                         <div class="pf-eyebrow">"Notes / Vault"</div>
                         <h1 class="pf-page-title display">"Notes"</h1>
-                        <p class="pf-page-sub">"Markdown-first, linked by title. Every note is yours alone."</p>
+                        <p class="pf-page-sub">"Select a note in the sidebar, or start a new one."</p>
                     </div>
                     <div class="pf-actions">
-                        <a class="pf-btn" href="/search"><span class="icon icon-sm">"search"</span>"Search"</a>
-                        <a class="pf-btn primary" href="/notes/new"><span class="icon icon-sm">"add"</span>"New note"</a>
+                        <form method="post" action="/notes/quick">
+                            <input type="hidden" name="kind" value="note">
+                            <button class="pf-btn primary" type="submit"><span class="icon icon-sm">"add"</span>"New note"</button>
+                        </form>
                     </div>
                 </div>
 
-                <div class="row wrap" style="gap:6px;margin-bottom:14px">
-                    <form method="post" action="/notes" class="pf-create-row" style="max-width:none;flex:1;min-width:260px">
-                        <input name="title" placeholder="Title a new note…" required="true" maxlength="200" aria-label="Note title">
-                        <select class="pf-select" name="folder_id" aria-label="Folder" style="width:auto;min-height:26px">
-                            <option value="">"No folder"</option>
-                            for row in &rows {
-                                <option value=(row.id.to_string())>(format!("{}{}", "  ".repeat(row.depth as usize), row.name))</option>
-                            }
-                        </select>
-                        <select class="pf-select" name="kind" aria-label="Kind" style="width:auto;min-height:26px">
-                            <option value="note">"Note"</option>
-                            <option value="board">"Whiteboard"</option>
-                            <option value="template">"Template"</option>
-                        </select>
-                        <button type="submit">"Create"</button>
-                    </form>
-                    <a class="pf-btn ghost" href=(match daily_note_today { Some(id) => format!("/notes/{id}"), None => "/daily".to_owned() })>
-                        <span class="icon icon-sm">"today"</span>(if daily_note_today.is_some() { "Today's daily note" } else { "Open daily note" })
-                    </a>
-                </div>
-
-                <form method="get" action="/notes" class="pf-card compact" style="margin-bottom:14px">
+                <div class="pf-card pf-vault-empty">
+                    <span class="icon icon-lg muted">"description"</span>
+                    <div class="pf-vault-empty-title">"No note selected"</div>
+                    <p class="pf-vault-empty-copy">"Open a note from the sidebar, create a blank note, or search the vault. Folders collapse in place, and right-clicking one lets you add a note or subfolder."</p>
                     <div class="row wrap" style="gap:6px">
-                        <span class="icon icon-sm muted">"search"</span>
-                        <input class="pf-input" name="q" value=(search.as_str()) placeholder="Search titles, bodies and tags…" aria-label="Search notes" style="flex:1;min-width:200px">
-                        if let Some(folder) = selected_folder {
-                            <input type="hidden" name="folder" value=(folder.to_string())>
-                        }
-                        if let Some(tag) = &selected_tag {
-                            <input type="hidden" name="tag" value=(tag.as_str())>
-                        }
-                        <button class="pf-btn sm" type="submit">"Filter"</button>
-                        if !search.is_empty() || selected_tag.is_some() || selected_folder.is_some() {
-                            <a class="pf-btn ghost sm" href="/notes">"Clear"</a>
-                        }
+                        <form method="post" action="/notes/quick">
+                            <input type="hidden" name="kind" value="note">
+                            <button class="pf-btn primary" type="submit"><span class="icon icon-sm">"edit_square"</span>"New note"</button>
+                        </form>
+                        <button class="pf-btn" type="button" data-create-folder="true"><span class="icon icon-sm">"create_new_folder"</span>"New folder"</button>
+                        <a class="pf-btn ghost" href="/search"><span class="icon icon-sm">"search"</span>"Search notes"</a>
                     </div>
-                </form>
-
-                <div class="row wrap between" style="margin-bottom:10px">
-                    <div class="row wrap" style="gap:2px">
-                        <a class=(if selected_kind.is_none() { "pf-btn ghost sm active" } else { "pf-btn ghost sm" }) href="/notes">"All"</a>
-                        for (kind, label) in [("note", "Notes"), ("board", "Boards"), ("template", "Templates")] {
-                            <a class=(if selected_kind.as_deref() == Some(kind) { "pf-btn ghost sm active" } else { "pf-btn ghost sm" }) href=(format!("/notes?kind={kind}"))>(label)</a>
-                        }
+                    <div class="pf-vault-hints">
+                        <span><span class="pf-kbd">"⌘K"</span>" search"</span>
+                        <span><span class="pf-kbd">"⌘O"</span>" quick switcher"</span>
+                        <span><span class="pf-kbd">"right-click"</span>" folder actions"</span>
                     </div>
-                    <span class="tiny muted">(format!("{} shown · {} total", filtered.len(), all_notes.len()))</span>
                 </div>
-
-                if all_notes.is_empty() {
-                    <div class="pf-empty page">
-                        <span class="icon icon-lg muted">"description"</span>
-                        <div class="pf-empty-title">"Your vault is empty"</div>
-                        <p class="pf-empty-copy">"Start with a note, a daily entry, or a whiteboard. Link notes by typing [[title]] while you write; backlinks build themselves."</p>
-                        <div class="row">
-                            <a class="pf-btn" href="/notes/new">"Write a note"</a>
-                            <a class="pf-btn ghost" href="/daily">"Open today's daily note"</a>
-                        </div>
-                    </div>
-                } else if filtered.is_empty() {
-                    <div class="pf-empty inline">
-                        <span>"No notes match this filter."</span>
-                        <a class="pf-btn sm" href="/notes">"Clear filters"</a>
-                    </div>
-                } else {
-                    <div class="pf-grid-auto">
-                        for entry in &filtered {
-                            <a
-                                class="pf-card interactive stack"
-                                href=(format!("/notes/{}", entry.id))
-                                style="gap:6px"
-                                data-context="note"
-                                data-note-id=(entry.id.to_string())
-                                data-note-title=(entry.title.clone())
-                                data-note-pinned=(if entry.is_pinned { "true" } else { "false" })
-                                data-note-folder=(entry.folder_id.map(|id| id.to_string()).unwrap_or_default())
-                            >
-                                <div class="row between" style="align-items:flex-start">
-                                    <span class="row" style="gap:6px;min-width:0">
-                                        <span class="icon icon-sm muted">(kind_icon(&entry.kind))</span>
-                                        <strong class="truncate">(entry.title.as_str())</strong>
-                                    </span>
-                                    if entry.is_pinned {
-                                        <span class="icon icon-xs accent">"push_pin"</span>
-                                    }
-                                </div>
-                                <p class="small muted" style="margin:0;min-height:2.4em">(note_excerpt(entry))</p>
-                                if !entry.tags.is_empty() {
-                                    <div class="row wrap" style="gap:3px">
-                                        for tag in entry.tags.iter().take(4) {
-                                            <span class="pf-tag">(format!("#{tag}"))</span>
-                                        }
-                                    </div>
-                                }
-                                <div class="row between tiny muted">
-                                    <span>(fmt_day_year(entry.updated_at.date_naive()))</span>
-                                    <span>(relative_time(entry.updated_at, now))</span>
-                                </div>
-                            </a>
-                        }
-                    </div>
-                }
-
-                <details class="pf-section">
-                    <summary class="pf-section-title" style="cursor:pointer">"Folders" <span class="muted">(format!("{} total", rows.len()))</span></summary>
-                    <div class="pf-card" style="margin-top:8px">
-                        <div class="pf-card-head">
-                            <span class="pf-card-title">"Folder tree"</span>
-                            <form method="post" action="/folders" class="pf-inline-form" style="gap:4px">
-                                <input type="hidden" name="redirect" value="/notes">
-                                <input class="pf-input" name="name" placeholder="New folder" aria-label="New folder name" maxlength="100" required="true" style="width:150px">
-                                <select class="pf-select" name="parent_id" aria-label="Parent folder" style="width:auto">
-                                    <option value="">"No parent"</option>
-                                    for row in &rows {
-                                        <option value=(row.id.to_string())>(format!("{}{}", "  ".repeat(row.depth as usize), row.name))</option>
-                                    }
-                                </select>
-                                <button class="pf-btn sm" type="submit">"Create"</button>
-                            </form>
-                        </div>
-                        if rows.is_empty() {
-                            <p class="small muted" style="margin:0">"No folders yet. Create one above to group notes."</p>
-                        } else {
-                            <div class="stack" style="gap:5px">
-                                for row in &rows {
-                                    <div class="row between" style=(format!("padding-left:{}px", row.depth * 12)) data-context="folder" data-folder-id=(row.id.to_string()) data-folder-name=(row.name.clone()) data-folder-parent=(row.parent_id.map(|id| id.to_string()).unwrap_or_default())>
-                                        <form method="post" action=(format!("/folders/{}/update", row.id)) class="row grow" style="gap:4px">
-                                            <input type="hidden" name="redirect" value="/notes">
-                                            <input class="pf-input" name="name" value=(row.name.as_str()) aria-label="Folder name" maxlength="100" style="max-width:200px;min-height:26px">
-                                            <select class="pf-select" name="parent_id" aria-label="Parent folder" style="width:auto;min-height:26px">
-                                                <option value="">"No parent"</option>
-                                                for parent in &rows {
-                                                    if parent.id != row.id {
-                                                        <option value=(parent.id.to_string()) if row.parent_id == Some(parent.id) { selected="true" }>(parent.name.as_str())</option>
-                                                    }
-                                                }
-                                            </select>
-                                            <button class="pf-btn ghost sm" type="submit">"Save"</button>
-                                        </form>
-                                        <form method="post" action=(format!("/folders/{}/delete", row.id)) data-confirm=(format!("Delete the folder “{}”? Its notes stay in the vault without a folder.", row.name)) data-confirm-label="Delete folder">
-                                            <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete folder"><span class="icon icon-xs">"delete"</span></button>
-                                        </form>
-                                    </div>
-                                }
-                            </div>
-                        }
-                    </div>
-                </details>
             </div>
 
-            <aside class="pf-context" aria-label="Vault context">
-                <div class="pf-context-head"><span>"VAULT"</span><span class="tiny muted">(format!("{} notes", all_notes.len()))</span></div>
+            <aside class="pf-context" aria-label="Notes help">
+                <div class="pf-context-head"><span>"VAULT"</span><span class="tiny muted">"one click away"</span></div>
                 <div class="pf-context-section">
-                    <h3>"Folders"</h3>
-                    <div class="pf-card compact stack" style="gap:2px">
-                        <a class="row between small" href="/notes"><span class="row" style="gap:6px"><span class="icon icon-sm muted">"folder_open"</span>"All notes"</span><span class="muted">(all_notes.len())</span></a>
-                        for row in &rows {
-                            <a class=(if selected_folder == Some(row.id) { "row between small active" } else { "row between small" }) href=(format!("/notes?folder={}", row.id)) data-context="folder" data-folder-id=(row.id.to_string()) data-folder-name=(row.name.clone()) data-folder-parent=(row.parent_id.map(|id| id.to_string()).unwrap_or_default())>
-                                <span class="truncate" style=(format!("padding-left:{}px", row.depth * 10))>(row.name.as_str())</span>
-                                <span class="muted">(all_notes.iter().filter(|entry| entry.folder_id == Some(row.id)).count())</span>
-                            </a>
-                        }
-                        if rows.is_empty() {
-                            <span class="small muted">"No folders yet."</span>
-                        }
-                    </div>
-                    <form method="post" action="/folders" class="row" style="gap:4px;margin-top:6px">
-                        <input type="hidden" name="redirect" value="/notes">
-                        <input class="pf-input" name="name" placeholder="New folder" maxlength="100" required="true" aria-label="Folder name" style="min-width:0">
-                        <button class="pf-btn sm" type="submit" aria-label="Create folder">"+"</button>
-                    </form>
+                    <h3>"How it works"</h3>
+                    <div class="pf-card compact small muted">"The sidebar is the vault. Click a file to open it, click a folder to collapse it, use + to create a note, and right-click a folder for notes, subfolders, rename and delete."</div>
                 </div>
                 <div class="pf-context-section">
-                    <h3>"Tags"</h3>
-                    <div class="pf-card compact" style="display:flex;flex-wrap:wrap;gap:3px">
-                        for (tag, count) in tags.iter().take(18) {
-                            <a class=(if selected_tag.as_deref() == Some(tag.as_str()) { "pf-tag active" } else { "pf-tag" }) href=(format!("/notes?tag={}", urlencoded(tag)))>(format!("#{tag} · {count}"))</a>
-                        }
-                        if tags.is_empty() {
-                            <span class="small muted">"Tags appear once you add them to notes."</span>
-                        }
-                    </div>
+                    <h3>"Linking"</h3>
+                    <div class="pf-card compact small muted">"Type [[Another note]] anywhere to link it. Links resolve by title and appear as backlinks in the other note."</div>
                 </div>
                 <div class="pf-context-section">
-                    <h3>"At a glance"</h3>
-                    <div class="pf-card compact stack" style="gap:4px">
-                        <div class="row between small"><span class="muted">"Boards"</span><span>(boards)</span></div>
-                        <div class="row between small"><span class="muted">"Templates"</span><span>(template_count)</span></div>
-                        <div class="row between small"><span class="muted">"Daily notes"</span><a href="/daily">"open"</a></div>
+                    <h3>"Shortcuts"</h3>
+                    <div class="pf-shortcut-grid">
+                        <span>"Search"</span><span class="pf-kbd">"⌘K"</span>
+                        <span>"Quick switcher"</span><span class="pf-kbd">"⌘O"</span>
+                        <span>"New note"</span><span class="pf-kbd">"+"</span>
                     </div>
                 </div>
             </aside>
         </div>
     })
-}
-
-fn urlencoded(value: &str) -> String {
-    value
-        .chars()
-        .map(|ch| match ch {
-            'A'..='Z' | 'a'..='z' | '0'..='9' | '-' | '_' | '.' | '~' => ch.to_string(),
-            ' ' => "+".to_owned(),
-            other => other
-                .to_string()
-                .as_bytes()
-                .iter()
-                .map(|byte| format!("%{byte:02X}"))
-                .collect(),
-        })
-        .collect()
 }
 
 #[route(POST "/(app)/notes")]
@@ -526,6 +282,68 @@ pub async fn create(cx: &Cx, Form(form): Form<CreateNoteForm>) -> Result<SeeOthe
     }
 }
 
+#[route(POST "/(app)/notes/quick")]
+pub async fn quick_create(cx: &Cx, Form(form): Form<QuickNoteForm>) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let kind = match form.kind.as_deref() {
+        Some("board") => "board",
+        Some("template") => "template",
+        _ => "note",
+    };
+    let base = match kind {
+        "board" => "Untitled whiteboard",
+        "template" => "Untitled template",
+        _ => "Untitled note",
+    };
+    let folder_id = parse_uuid(form.folder_id.as_deref());
+    let mut suffix = 1;
+    loop {
+        let title = if suffix == 1 {
+            base.to_owned()
+        } else {
+            format!("{base} {suffix}")
+        };
+        match create_note(pool, user.id, &title, kind, folder_id, "", None).await {
+            Ok(entry) => {
+                log_activity(
+                    pool,
+                    user.id,
+                    "note.create",
+                    "Created a note",
+                    &entry.title,
+                    Some(kind),
+                    Some(entry.id),
+                )
+                .await;
+                let destination = if kind == "board" {
+                    format!("/boards/{}?new=1", entry.id)
+                } else {
+                    format!("/notes/{}?new=1", entry.id)
+                };
+                return Ok(see_other(destination));
+            }
+            Err(crate::services::notes::NoteError::DuplicateTitle) => {
+                suffix += 1;
+                if suffix > 100 {
+                    return Ok(see_other(flash_url(
+                        "/notes",
+                        None,
+                        Some("Could not find a free note title."),
+                    )));
+                }
+            }
+            Err(_) => {
+                return Ok(see_other(flash_url(
+                    "/notes",
+                    None,
+                    Some("Could not create the note."),
+                )));
+            }
+        }
+    }
+}
+
 #[page("/(app)/notes/new")]
 pub async fn new_note(cx: &Cx) -> Result<impl View> {
     let pool = pool(cx);
@@ -575,7 +393,6 @@ pub async fn new_note(cx: &Cx) -> Result<impl View> {
                     <div class="pf-section-head"><div class="pf-section-title">"Or start from a template"</div></div>
                     <div class="row wrap">
                         <a class="pf-btn ghost sm" href="/templates">"Browse templates"</a>
-                        <a class="pf-btn ghost sm" href="/daily">"Daily note"</a>
                         <a class="pf-btn ghost sm" href="/notes?kind=board">"Whiteboards"</a>
                     </div>
                 </section>
@@ -583,7 +400,6 @@ pub async fn new_note(cx: &Cx) -> Result<impl View> {
             <aside class="pf-context">
                 <div class="pf-context-head"><span>"TIP"</span></div>
                 <div class="pf-context-section"><h3>"Linking"</h3><div class="pf-card compact small muted">"Type [[Another note]] anywhere to link it. Links are resolved by title; this note will show up in the other note's backlinks."</div></div>
-                <div class="pf-context-section"><h3>"Daily notes"</h3><div class="pf-card compact small muted">"One daily note per date, created on demand. Use it as the day's capture surface."</div></div>
             </aside>
         </div>
     })
@@ -634,6 +450,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
     let today = today_for(user);
     let owner = initials(&user.email, &user.display_name);
     let props = properties_text(&record.properties);
+    let is_new = query_value(cx, "new").is_some();
 
     Ok(view! {
         if record.kind == "board" {
@@ -662,7 +479,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                 <div class="pf-note-wrap" data-editor="note" data-note-id=(record.id.to_string()) data-save-url=(format!("/api/notes/{}", record.id)) data-mode=(mode.as_str()) data-spellcheck=(if user.spellcheck { "true" } else { "false" })>
                     <textarea data-initial-html="true" hidden="true">(record.content_html.as_str())</textarea>
                     <div class="pf-note-headline">
-                        <input class="pf-note-title-input" data-note-title="true" value=(record.title.as_str()) maxlength="200" aria-label="Note title">
+                        <input class="pf-note-title-input" data-note-title="true" value=(record.title.as_str()) maxlength="200" aria-label="Note title" if is_new { data-select-title="true" }>
                         <div class="row wrap" style="gap:6px">
                             <span class="pf-badge">(record.kind.as_str())</span>
                             if record.is_pinned { <span class="pf-badge accent">"pinned"</span> }
@@ -672,30 +489,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                         </div>
                     </div>
 
-                    <div class="pf-editor-toolbar" role="toolbar" aria-label="Formatting">
-                        <button type="button" data-cmd="bold" title="Bold"><b>"B"</b></button>
-                        <button type="button" data-cmd="italic" title="Italic"><i>"I"</i></button>
-                        <button type="button" data-cmd="strike" title="Strikethrough">"S"</button>
-                        <button type="button" data-cmd="code" title="Inline code"><span class="icon icon-sm">"code"</span></button>
-                        <span class="pf-toolbar-sep"></span>
-                        <button type="button" data-cmd="h1" title="Heading 1">"H1"</button>
-                        <button type="button" data-cmd="h2" title="Heading 2">"H2"</button>
-                        <button type="button" data-cmd="h3" title="Heading 3">"H3"</button>
-                        <span class="pf-toolbar-sep"></span>
-                        <button type="button" data-cmd="bullet" title="Bullet list"><span class="icon icon-sm">"format_list_bulleted"</span></button>
-                        <button type="button" data-cmd="ordered" title="Numbered list"><span class="icon icon-sm">"format_list_numbered"</span></button>
-                        <button type="button" data-cmd="task" title="Task list"><span class="icon icon-sm">"checklist"</span></button>
-                        <button type="button" data-cmd="quote" title="Quote"><span class="icon icon-sm">"format_quote"</span></button>
-                        <button type="button" data-cmd="codeblock" title="Code block"><span class="icon icon-sm">"terminal"</span></button>
-                        <button type="button" data-cmd="callout" title="Callout"><span class="icon icon-sm">"lightbulb"</span></button>
-                        <span class="pf-toolbar-sep"></span>
-                        <button type="button" data-cmd="link" title="Link"><span class="icon icon-sm">"link"</span></button>
-                        <button type="button" data-cmd="wikilink" title="Link a note"><span class="icon icon-sm">"hub"</span></button>
-                        <button type="button" data-cmd="image" title="Upload image"><span class="icon icon-sm">"image"</span></button>
-                        <button type="button" data-cmd="math" title="Inline math"><span class="icon icon-sm">"functions"</span></button>
-                        <button type="button" data-cmd="mathblock" title="Math block"><span class="icon icon-sm">"data_object"</span></button>
-                        <button type="button" data-cmd="board" title="Embed a board"><span class="icon icon-sm">"dashboard"</span></button>
-                    </div>
+                    editor_toolbar()
 
                     if mode == "source" {
                         <div class="pf-source-editor">
@@ -815,7 +609,10 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                         if boards.is_empty() {
                             <span class="small muted">"No boards yet. Create one from the vault."</span>
                         }
-                        <a class="pf-btn ghost sm wide" href="/notes/new?kind=board"><span class="icon icon-sm">"add"</span>"New board"</a>
+                        <form method="post" action="/notes/quick">
+                            <input type="hidden" name="kind" value="board">
+                            <button class="pf-btn ghost sm wide" type="submit"><span class="icon icon-sm">"add"</span>"New board"</button>
+                        </form>
                     </div>
                 </div>
                 <div class="pf-context-section" style="margin-top:auto">
@@ -1218,12 +1015,6 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
             .fetch_all(pool)
             .await?;
     let rows = folder_rows(&folders);
-    let daily: Option<Note> = sqlx::query_as(
-        "SELECT * FROM notes WHERE user_id=$1 AND kind='template' AND lower(title)='daily note' LIMIT 1",
-    )
-    .bind(user.id)
-    .fetch_optional(pool)
-    .await?;
 
     Ok(view! {
         <div class="pf-content-grid">
@@ -1234,15 +1025,23 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                         <h1 class="pf-page-title display">"Templates"</h1>
                         <p class="pf-page-sub">"Starting points you control. Create a note from one whenever the same shape repeats."</p>
                     </div>
-                    <div class="pf-actions"><a class="pf-btn primary" href="/notes/new?kind=template"><span class="icon icon-sm">"add"</span>"New template"</a></div>
+                    <div class="pf-actions">
+                        <form method="post" action="/notes/quick">
+                            <input type="hidden" name="kind" value="template">
+                            <button class="pf-btn primary" type="submit"><span class="icon icon-sm">"add"</span>"New template"</button>
+                        </form>
+                    </div>
                 </div>
 
                 if template_list.is_empty() {
                     <div class="pf-empty page">
                         <span class="icon icon-lg muted">"content_copy"</span>
                         <div class="pf-empty-title">"No templates yet"</div>
-                        <p class="pf-empty-copy">"Write a note with the structure you want, then use Save as template. Create a template named “Daily note” to prefill each day's note."</p>
-                        <a class="pf-btn" href="/notes/new?kind=template">"Create a template"</a>
+                        <p class="pf-empty-copy">"Write a note with the structure you want, then use Save as template. Templates are ordinary notes you can reuse."</p>
+                        <form method="post" action="/notes/quick">
+                            <input type="hidden" name="kind" value="template">
+                            <button class="pf-btn" type="submit">"Create a template"</button>
+                        </form>
                     </div>
                 } else {
                     <div class="pf-grid-2">
@@ -1267,21 +1066,11 @@ pub async fn templates_page(cx: &Cx) -> Result<impl View> {
                     </div>
                 }
 
-                <section class="pf-section">
-                    <div class="pf-section-head"><div class="pf-section-title">"Daily note template"</div><span class="small muted">(if daily.is_some() { "active" } else { "not set" })</span></div>
-                    <div class="pf-card small muted">
-                        if daily.is_some() {
-                            "Each day without a note creates one from “Daily note”. Placeholders {{date}} and {{title}} are replaced."
-                        } else {
-                            "No template named “Daily note” exists. Create one to control what appears in each new daily note."
-                        }
-                    </div>
-                </section>
             </div>
             <aside class="pf-context">
                 <div class="pf-context-head"><span>"TEMPLATES"</span><span class="tiny muted">(template_list.len())</span></div>
-                <div class="pf-context-section"><h3>"Good templates"</h3><div class="pf-card compact small muted">"A daily note with three questions. A meeting note with attendees and decisions. A book note with quotes and takeaways."</div></div>
-                <div class="pf-context-section"><h3>"Shortcuts"</h3><div class="pf-card compact stack" style="gap:6px"><a href="/notes" class="row small"><span class="icon icon-sm">"description"</span>"All notes"</a><a href="/daily" class="row small"><span class="icon icon-sm">"today"</span>"Today's daily note"</a></div></div>
+                <div class="pf-context-section"><h3>"Good templates"</h3><div class="pf-card compact small muted">"A meeting note with attendees and decisions. A book note with quotes and takeaways. A weekly review with three questions."</div></div>
+                <div class="pf-context-section"><h3>"Shortcuts"</h3><div class="pf-card compact stack" style="gap:6px"><a href="/notes" class="row small"><span class="icon icon-sm">"description"</span>"Vault"</a><a href="/templates" class="row small"><span class="icon icon-sm">"content_copy"</span>"Templates"</a></div></div>
             </aside>
         </div>
     })
@@ -1332,51 +1121,6 @@ pub async fn use_template(cx: &Cx, Form(form): Form<UseTemplateForm>) -> Result<
             "/templates",
             None,
             Some("A note with that title already exists."),
-        ))),
-    }
-}
-
-#[route(GET "/(app)/daily")]
-pub async fn daily_today(cx: &Cx) -> Result<SeeOther> {
-    Ok(see_other(format!(
-        "/daily/{}",
-        today_for(current(cx)).format("%Y-%m-%d")
-    )))
-}
-
-#[route(GET "/(app)/daily/{day}")]
-pub async fn daily_on(cx: &Cx) -> Result<SeeOther> {
-    let pool = pool(cx);
-    let user = current(cx);
-    let date = NaiveDate::parse_from_str(day(cx)?.as_str(), "%Y-%m-%d")
-        .map_err(|_| topcoat::router::error::not_found())?;
-    if let Some(id) = sqlx::query_scalar::<_, Uuid>(
-        "SELECT id FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2",
-    )
-    .bind(user.id)
-    .bind(date)
-    .fetch_optional(pool)
-    .await?
-    {
-        return Ok(see_other(format!("/notes/{id}")));
-    }
-    let template: Option<String> = sqlx::query_scalar(
-        "SELECT content_md FROM notes WHERE user_id=$1 AND kind='template' AND lower(title)='daily note' LIMIT 1",
-    )
-    .bind(user.id)
-    .fetch_optional(pool)
-    .await?;
-    let title = format!("Daily · {}", date.format("%Y-%m-%d"));
-    let markdown = template
-        .unwrap_or_default()
-        .replace("{{date}}", &date.format("%Y-%m-%d").to_string())
-        .replace("{{title}}", &title);
-    match create_note(pool, user.id, &title, "daily", None, &markdown, Some(date)).await {
-        Ok(entry) => Ok(see_other(format!("/notes/{}", entry.id))),
-        Err(_) => Ok(see_other(flash_url(
-            "/notes",
-            None,
-            Some("Could not open the daily note."),
         ))),
     }
 }

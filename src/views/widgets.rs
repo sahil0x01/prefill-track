@@ -137,6 +137,37 @@ pub async fn heatmap(
 }
 
 #[component]
+pub async fn editor_toolbar(cx: &Cx) -> Result<impl View> {
+    let _ = cx;
+    Ok(view! {
+        <div class="pf-editor-toolbar" role="toolbar" aria-label="Formatting">
+            <button type="button" data-cmd="bold" title="Bold"><b>"B"</b></button>
+            <button type="button" data-cmd="italic" title="Italic"><i>"I"</i></button>
+            <button type="button" data-cmd="strike" title="Strikethrough">"S"</button>
+            <button type="button" data-cmd="code" title="Inline code"><span class="icon icon-sm">"code"</span></button>
+            <span class="pf-toolbar-sep"></span>
+            <button type="button" data-cmd="h1" title="Heading 1">"H1"</button>
+            <button type="button" data-cmd="h2" title="Heading 2">"H2"</button>
+            <button type="button" data-cmd="h3" title="Heading 3">"H3"</button>
+            <span class="pf-toolbar-sep"></span>
+            <button type="button" data-cmd="bullet" title="Bullet list"><span class="icon icon-sm">"format_list_bulleted"</span></button>
+            <button type="button" data-cmd="ordered" title="Numbered list"><span class="icon icon-sm">"format_list_numbered"</span></button>
+            <button type="button" data-cmd="task" title="Task list"><span class="icon icon-sm">"checklist"</span></button>
+            <button type="button" data-cmd="quote" title="Quote"><span class="icon icon-sm">"format_quote"</span></button>
+            <button type="button" data-cmd="codeblock" title="Code block"><span class="icon icon-sm">"terminal"</span></button>
+            <button type="button" data-cmd="callout" title="Callout"><span class="icon icon-sm">"lightbulb"</span></button>
+            <span class="pf-toolbar-sep"></span>
+            <button type="button" data-cmd="link" title="Link"><span class="icon icon-sm">"link"</span></button>
+            <button type="button" data-cmd="wikilink" title="Link a note"><span class="icon icon-sm">"hub"</span></button>
+            <button type="button" data-cmd="image" title="Upload image"><span class="icon icon-sm">"image"</span></button>
+            <button type="button" data-cmd="math" title="Inline math"><span class="icon icon-sm">"functions"</span></button>
+            <button type="button" data-cmd="mathblock" title="Math block"><span class="icon icon-sm">"data_object"</span></button>
+            <button type="button" data-cmd="board" title="Embed a board"><span class="icon icon-sm">"dashboard"</span></button>
+        </div>
+    })
+}
+
+#[component]
 pub async fn task_row(
     cx: &Cx,
     task: TaskDisplay,
@@ -337,7 +368,7 @@ pub async fn mood_buttons(
                     </form>
                 } else {
                     <a class=(if current == Some(mood) { "pf-mood-btn active" } else { "pf-mood-btn" })
-                       href=(format!("/journal/new?journal={journal_id}&date={}&mood={mood}", date.format("%Y-%m-%d")))
+                       href=(format!("/journal/entry/new?journal={journal_id}&date={}&mood={mood}", date.format("%Y-%m-%d")))
                        aria-label=(format!("New entry with mood {}", mood))
                        title=(crate::views::common::mood_label(mood))
                     >(mood_face(mood))</a>

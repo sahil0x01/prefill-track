@@ -280,7 +280,7 @@ pub async fn signup(cx: &Cx) -> Result<impl View> {
             </div>
             <div class="pf-auth-aside">
                 <div class="line"><span class="pf-dot dot-green"></span><span>"Your workspace starts empty. No demo rows, no mock data."</span></div>
-                <div class="line"><span class="pf-dot dot-amber"></span><span>"Daily folders and a Personal journal are ready; everything else is yours to create."</span></div>
+                <div class="line"><span class="pf-dot dot-amber"></span><span>"A Personal journal is ready; everything else is yours to create."</span></div>
             </div>
         </div>
     })

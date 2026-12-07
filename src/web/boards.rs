@@ -123,7 +123,7 @@ pub async fn boards(cx: &Cx) -> Result<impl View> {
             </div>
             <aside class="pf-context" aria-label="Whiteboard context">
                 <div class="pf-context-head"><span>"BOARDS"</span><span class="tiny muted">(boards.len())</span></div>
-                <div class="pf-context-section"><h3>"Tools"</h3><div class="pf-card compact small muted">"Select, pan, rectangle, ellipse, diamond, arrow, line, text, sticky, frame, linked note and image. Snap to a 16px grid; export SVG or PNG."</div></div>
+                <div class="pf-context-section"><h3>"Tools"</h3><div class="pf-card compact small muted">"Select, pan, shapes, arrows, text, sticky notes, frames, linked notes, images, pencil, pen and highlighter. Space+drag pans, Ctrl/⌘+wheel zooms, and every object can be moved. Export SVG or PNG."</div></div>
                 <div class="pf-context-section"><h3>"Embed"</h3><div class="pf-card compact small muted">"Use ![[Board title]] in a note to embed a live preview with an edit-in-place overlay."</div></div>
                 <div class="pf-context-section"><h3>"Related"</h3><div class="pf-card compact stack" style="gap:6px"><a href="/notes" class="row small"><span class="icon icon-sm">"description"</span>"Notes vault"</a><a href="/graph" class="row small"><span class="icon icon-sm">"hub"</span>"Graph view"</a></div></div>
             </aside>
@@ -197,6 +197,7 @@ pub async fn board_page(cx: &Cx) -> Result<impl View> {
         .into_iter()
         .map(|id| (id, String::new()))
         .collect();
+    let is_new = query_value(cx, "new").is_some();
     let mut linked: Vec<(Uuid, String)> = Vec::new();
     for (id, _) in linked_notes {
         if let Some(title) =
@@ -221,7 +222,7 @@ pub async fn board_page(cx: &Cx) -> Result<impl View> {
                     <span class="pf-save-state" data-save-state="true">"ready"</span>
                     <span class="pf-badge">(format!("{} objects", objects.len()))</span>
                     <form method="post" action=(format!("/boards/{}/rename", record.id)) class="row" style="gap:4px">
-                        <input class="pf-input" name="title" value=(record.title.as_str()) maxlength="200" required="true" aria-label="Board title" style="width:170px;min-height:26px">
+                        <input class="pf-input" name="title" value=(record.title.as_str()) maxlength="200" required="true" aria-label="Board title" style="width:170px;min-height:26px" if is_new { data-select-title="true" }>
                         <button class="pf-btn sm" type="submit">"Rename"</button>
                     </form>
                 </div>

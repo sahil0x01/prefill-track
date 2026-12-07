@@ -13,7 +13,7 @@ use crate::{
     auth::current,
     models::{Area, SavedSearch, User},
     state::pool,
-    views::common::{fmt_day, fmt_time, local_now, today_for, week_number},
+    views::common::{fmt_day, fmt_time, local_now, today_for, trusted, week_number},
     views::layout::{command_palette, quick_add_modal, search_palette, switcher_palette},
 };
 
@@ -43,39 +43,123 @@ pub struct JournalNav {
     pub entry_count: i64,
 }
 
-#[derive(Debug, Clone)]
-pub struct FolderNavRow {
+#[derive(Debug, Clone, FromRow)]
+pub struct JournalRecent {
     pub id: Uuid,
-    pub name: String,
-    pub depth: i32,
-    pub parent_id: Option<Uuid>,
+    pub journal_id: Uuid,
+    pub entry_date: NaiveDate,
+    pub title: String,
+    pub journal_name: String,
+    pub journal_color: String,
 }
 
-fn folder_nav_rows(folders: &[crate::models::Folder]) -> Vec<FolderNavRow> {
-    fn walk(
+fn note_icon(kind: &str) -> &'static str {
+    match kind {
+        "board" => "dashboard",
+        "template" => "content_copy",
+        "daily" => "today",
+        _ => "description",
+    }
+}
+
+fn notes_tree_html(folders: &[crate::models::Folder], notes: &[NoteNav], path: &str) -> String {
+    fn render_note(note: &NoteNav, path: &str, depth: i32, out: &mut String) {
+        let href = format!("/notes/{}", note.id);
+        let active = if path == href { " active" } else { "" };
+        let title = html_escape::encode_text(&note.title);
+        let title_attr = html_escape::encode_double_quoted_attribute(&note.title);
+        let pinned = if note.is_pinned {
+            "<span class=\"icon\" style=\"font-size:12px;margin-left:auto\">push_pin</span>"
+        } else {
+            ""
+        };
+        out.push_str(&format!(
+            "<a href=\"{href}\" class=\"pf-tree-row note{active}\" style=\"padding-left:{depth}px\" \
+             data-context=\"note\" data-note-id=\"{id}\" data-note-title=\"{title_attr}\" \
+             data-note-pinned=\"{is_pinned}\" data-note-folder=\"{folder}\" title=\"{title_attr}\">\
+             <span class=\"icon\">{icon}</span><span class=\"truncate\">{title}</span>{pinned}</a>",
+            depth = 7 + depth * 14,
+            id = note.id,
+            is_pinned = if note.is_pinned { "true" } else { "false" },
+            folder = note.folder_id.map(|id| id.to_string()).unwrap_or_default(),
+            icon = note_icon(&note.kind),
+        ));
+    }
+
+    fn render_folder(
+        folder: &crate::models::Folder,
         folders: &[crate::models::Folder],
-        parent: Option<Uuid>,
+        notes: &[NoteNav],
+        path: &str,
         depth: i32,
-        rows: &mut Vec<FolderNavRow>,
+        out: &mut String,
     ) {
+        let name = html_escape::encode_text(&folder.name);
+        let title_attr = html_escape::encode_double_quoted_attribute(&folder.name);
+        let note_count = notes
+            .iter()
+            .filter(|note| note.folder_id == Some(folder.id))
+            .count();
+        out.push_str(&format!(
+            "<details class=\"pf-tree-folder\" data-folder-id=\"{}\" open>\
+             <summary class=\"pf-tree-folder-summary\" style=\"padding-left:{}px\" \
+             data-context=\"folder\" data-folder-id=\"{}\" data-folder-name=\"{title_attr}\" \
+             data-folder-parent=\"{}\">\
+             <span class=\"icon pf-tree-chevron\">chevron_right</span>\
+             <span class=\"pf-tree-row folder folder-link\" title=\"{title_attr}\">\
+             <span class=\"icon\">folder</span><span class=\"truncate\">{name}</span>\
+             <span class=\"count right\">{note_count}</span></span>\
+             <form method=\"post\" action=\"/notes/quick\" class=\"pf-tree-quick\">\
+             <input type=\"hidden\" name=\"folder_id\" value=\"{}\">\
+             <input type=\"hidden\" name=\"kind\" value=\"note\">\
+             <button class=\"pf-btn ghost icon-only sm\" type=\"submit\" title=\"New note in {title_attr}\" aria-label=\"New note in {title_attr}\">\
+             <span class=\"icon icon-xs\">add</span></button></form></summary>\
+             <div class=\"pf-tree-children\">",
+            folder.id,
+            4 + depth * 14,
+            folder.id,
+            folder
+                .parent_id
+                .map(|id| id.to_string())
+                .unwrap_or_default(),
+            folder.id,
+        ));
+        for note in notes
+            .iter()
+            .filter(|note| note.folder_id == Some(folder.id))
+        {
+            render_note(note, path, depth + 1, out);
+        }
         let mut children: Vec<&crate::models::Folder> = folders
             .iter()
-            .filter(|folder| folder.parent_id == parent)
+            .filter(|child| child.parent_id == Some(folder.id))
             .collect();
-        children.sort_by_key(|folder| (folder.sort_order, folder.name.to_lowercase()));
-        for folder in children {
-            rows.push(FolderNavRow {
-                id: folder.id,
-                name: folder.name.clone(),
-                depth,
-                parent_id: folder.parent_id,
-            });
-            walk(folders, Some(folder.id), depth + 1, rows);
+        children.sort_by_key(|child| (child.sort_order, child.name.to_lowercase()));
+        for child in children {
+            render_folder(child, folders, notes, path, depth + 1, out);
         }
+        out.push_str("</div></details>");
     }
-    let mut rows = Vec::new();
-    walk(folders, None, 0, &mut rows);
-    rows
+
+    let mut out = String::new();
+    let mut roots: Vec<&crate::models::Folder> = folders
+        .iter()
+        .filter(|folder| folder.parent_id.is_none())
+        .collect();
+    roots.sort_by_key(|folder| (folder.sort_order, folder.name.to_lowercase()));
+    for folder in roots {
+        render_folder(folder, folders, notes, path, 0, &mut out);
+    }
+    for note in notes
+        .iter()
+        .filter(|note| note.folder_id.is_none() && note.kind != "daily")
+    {
+        render_note(note, path, 0, &mut out);
+    }
+    if out.is_empty() {
+        out.push_str("<div class=\"pf-empty-mini\">This vault is empty. Right-click here or use the + above.</div>");
+    }
+    out
 }
 
 pub struct ShellData {
@@ -91,6 +175,8 @@ pub struct ShellData {
     pub notes: Vec<NoteNav>,
     pub tags: Vec<(String, i64)>,
     pub journals: Vec<JournalNav>,
+    pub journal_recent: Vec<JournalRecent>,
+    pub default_journal_id: Option<Uuid>,
     pub saved_searches: Vec<SavedSearch>,
     pub today: NaiveDate,
 }
@@ -109,7 +195,7 @@ impl ShellData {
             "SELECT
                 (SELECT count(*) FROM inbox_items WHERE user_id = $1 AND status = 'open')
                   + (SELECT count(*) FROM tasks WHERE user_id = $1 AND project_id IS NULL AND NOT completed),
-                (SELECT count(*) FROM notes WHERE user_id = $1 AND kind IN ('note','daily','template')),
+                (SELECT count(*) FROM notes WHERE user_id = $1 AND kind IN ('note','template')),
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind = 'board'),
                 (SELECT count(*) FROM habits WHERE user_id = $1 AND active),
                 (SELECT count(*) FROM books WHERE user_id = $1 AND status = 'reading'),
@@ -144,7 +230,7 @@ impl ShellData {
 
         let notes: Vec<NoteNav> = sqlx::query_as(
             "SELECT id, title, kind, folder_id, is_pinned
-             FROM notes WHERE user_id = $1 AND kind IN ('note','board','daily','template')
+             FROM notes WHERE user_id = $1 AND kind IN ('note','board','template')
              ORDER BY is_pinned DESC, lower(title) LIMIT 300",
         )
         .bind(user.id)
@@ -171,6 +257,19 @@ impl ShellData {
         .fetch_all(pool)
         .await?;
 
+        let journal_recent: Vec<JournalRecent> = sqlx::query_as(
+            "SELECT e.id, e.journal_id, e.entry_date, e.title,
+                    j.name AS journal_name, j.color AS journal_color
+             FROM journal_entries e
+             JOIN journals j ON j.id = e.journal_id
+             WHERE e.user_id = $1 AND j.user_id = $1 AND NOT j.is_locked
+             ORDER BY e.entry_date DESC, e.updated_at DESC
+             LIMIT 8",
+        )
+        .bind(user.id)
+        .fetch_all(pool)
+        .await?;
+
         let saved_searches: Vec<SavedSearch> = sqlx::query_as(
             "SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC LIMIT 12",
         )
@@ -191,6 +290,8 @@ impl ShellData {
             notes,
             tags,
             journals,
+            journal_recent,
+            default_journal_id: user.default_journal_id,
             saved_searches,
             today: today_for(user),
         })
@@ -215,8 +316,8 @@ pub fn section(path: &str) -> &'static str {
     {
         "track"
     } else if path.starts_with("/notes")
-        || path.starts_with("/daily")
         || path.starts_with("/templates")
+        || path.starts_with("/files")
     {
         "notes"
     } else if path.starts_with("/journal") {
@@ -246,10 +347,9 @@ pub fn breadcrumb(path: &str) -> (&'static str, String) {
         ["ideas"] => ("Track", "Ideas".into()),
         ["record"] => ("Track", "Record".into()),
         ["review"] => ("Track", "Weekly review".into()),
-        ["notes"] => ("Notes", "All notes".into()),
+        ["notes"] => ("Notes", "Vault".into()),
         ["notes", "new"] => ("Notes", "New note".into()),
         ["notes", _] => ("Notes", "Note".into()),
-        ["daily", ..] => ("Notes", "Daily note".into()),
         ["templates", ..] => ("Notes", "Templates".into()),
         ["search"] => ("Search", "Search".into()),
         ["graph"] => ("Graph", "Graph view".into()),
@@ -325,40 +425,6 @@ async fn rail_link(
     Ok(view! {
         <a href=(href) class=(class) title=(label) aria-label=(label) if active { aria-current="page" }>
             <span class="icon">(icon)</span>
-        </a>
-    })
-}
-
-#[component]
-async fn sidebar_note_row(cx: &Cx, note: &NoteNav, path: &str) -> Result<impl View> {
-    let href = format!("/notes/{}", note.id);
-    let class = if path == href {
-        "pf-tree-row active"
-    } else {
-        "pf-tree-row"
-    };
-    let icon = match note.kind.as_str() {
-        "board" => "dashboard",
-        "template" => "content_copy",
-        "daily" => "today",
-        _ => "description",
-    };
-    Ok(view! {
-        <a
-            href=(href)
-            class=(class)
-            title=(note.title.to_owned())
-            data-context="note"
-            data-note-id=(note.id.to_string())
-            data-note-title=(note.title.clone())
-            data-note-pinned=(if note.is_pinned { "true" } else { "false" })
-            data-note-folder=(note.folder_id.map(|id| id.to_string()).unwrap_or_default())
-        >
-            <span class="icon">(icon)</span>
-            <span class="truncate">(note.title.to_owned())</span>
-            if note.is_pinned {
-                <span class="icon" style="font-size:12px;margin-left:auto">"push_pin"</span>
-            }
         </a>
     })
 }
@@ -449,90 +515,98 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
 
 #[component]
 async fn notes_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl View> {
-    let root_notes: Vec<&NoteNav> = data
-        .notes
-        .iter()
-        .filter(|n| n.folder_id.is_none() && n.kind != "daily")
-        .collect();
-    let folder_rows = folder_nav_rows(&data.folders);
+    let tree = notes_tree_html(&data.folders, &data.notes, path);
     Ok(view! {
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-head">
                 <span>"VAULT"</span>
-                <a href="/notes/new" class="pf-btn ghost icon-only sm" title="New note" aria-label="New note">
-                    <span class="icon icon-sm">"edit_square"</span>
-                </a>
+                <div class="row" style="gap:1px">
+                    <form method="post" action="/notes/quick">
+                        <input type="hidden" name="kind" value="note">
+                        <button class="pf-btn ghost icon-only sm" type="submit" title="New note" aria-label="New note">
+                            <span class="icon icon-sm">"edit_square"</span>
+                        </button>
+                    </form>
+                    <button class="pf-btn ghost icon-only sm" type="button" data-create-folder="true" title="New folder" aria-label="New folder">
+                        <span class="icon icon-sm">"create_new_folder"</span>
+                    </button>
+                </div>
             </div>
             <nav class="pf-nav" aria-label="Vault">
-                nav_link(href: "/notes", icon: "description", label: "All notes", count: Some(data.notes_count), active: path == "/notes" || (path.starts_with("/notes/") && path != "/notes/new"))
-                nav_link(href: "/daily", icon: "today", label: "Daily note", count: None, active: path.starts_with("/daily"))
                 nav_link(href: "/templates", icon: "content_copy", label: "Templates", count: None, active: path.starts_with("/templates"))
-                nav_link(href: "/notes?kind=board", icon: "dashboard", label: "Whiteboards", count: Some(data.boards_count), active: false)
+                nav_link(href: "/boards", icon: "dashboard", label: "Whiteboards", count: Some(data.boards_count), active: path.starts_with("/boards"))
                 nav_link(href: "/files", icon: "folder_copy", label: "Files", count: None, active: path.starts_with("/files"))
             </nav>
         </div>
         <div class="pf-sidebar-group">
-            <div class="pf-sidebar-label">"Folders"</div>
-            <div class="pf-tree">
-                for folder in &folder_rows {
-                    <a
-                        class="pf-tree-row folder"
-                        href=(format!("/notes?folder={}", folder.id))
-                        style=(format!("padding-left:{}px", 7 + folder.depth * 14))
-                        data-context="folder"
-                        data-folder-id=(folder.id.to_string())
-                        data-folder-name=(folder.name.clone())
-                        data-folder-parent=(folder.parent_id.map(|id| id.to_string()).unwrap_or_default())
-                    >
-                        <span class="icon">"folder"</span>
-                        <span class="truncate">(folder.name.to_owned())</span>
-                        <span class="count right">(data.notes.iter().filter(|n| n.folder_id == Some(folder.id)).count())</span>
-                    </a>
-                    for note in data.notes.iter().filter(|n| n.folder_id == Some(folder.id)) {
-                        <div class="pf-tree-indent" style=(format!("padding-left:{}px", 20 + folder.depth * 14))>
-                            sidebar_note_row(note: note, path: path)
-                        </div>
-                    }
-                }
-                if root_notes.is_empty() && data.folders.is_empty() {
-                    <div class="pf-empty-mini">"This vault is empty. Start a note."</div>
-                }
-                for note in root_notes {
-                    sidebar_note_row(note: note, path: path)
-                }
-            </div>
-            <form method="post" action="/folders" class="row" style="gap:3px;margin-top:4px">
-                <input type="hidden" name="redirect" value="/notes">
-                <input class="pf-input" name="name" placeholder="New folder" aria-label="New folder" maxlength="100" required="true" style="min-height:24px;font-size:10px">
-                <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Create folder"><span class="icon icon-xs">"create_new_folder"</span></button>
-            </form>
+            <div class="pf-sidebar-label">"Folders & notes"</div>
+            <div class="pf-tree" data-folder-tree="true">(trusted(tree))</div>
         </div>
         if !data.tags.is_empty() {
             <div class="pf-sidebar-group">
                 <div class="pf-sidebar-label">"Tags"</div>
                 <div class="row wrap">
                     for (tag, count) in &data.tags {
-                        <a href=(format!("/notes?tag={}", urlencoding::encode(tag))) class="pf-chip">
+                        <a href=(format!("/search?q={}", urlencoding::encode(&format!("tag:{tag}")))) class="pf-chip">
                             <span>"#"</span>(tag)<span class="muted">(count)</span>
                         </a>
                     }
                 </div>
             </div>
         }
-        <div class="pf-sidebar-group">
-            <div class="pf-sidebar-label">"New"</div>
-            <nav class="pf-nav">
-                <a href="/notes/new" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"description"</span>"New note"</span></a>
-                <a href="/notes/new?kind=board" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"dashboard"</span>"New whiteboard"</span></a>
-                <a href="/notes/new?kind=template" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"content_copy"</span>"New template"</span></a>
-                <a href="/files" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"upload_file"</span>"Upload a file"</span></a>
-            </nav>
-        </div>
     })
+}
+
+async fn current_journal_id(cx: &Cx, data: &ShellData, path: &str) -> Result<Option<Uuid>> {
+    let entry_journal = path
+        .strip_prefix("/journal/entry/")
+        .and_then(|rest| rest.split('/').next())
+        .and_then(|value| Uuid::parse_str(value).ok());
+    if let Some(entry_id) = entry_journal {
+        let journal_id = sqlx::query_scalar::<_, Uuid>(
+            "SELECT journal_id FROM journal_entries WHERE id=$1 AND user_id=$2",
+        )
+        .bind(entry_id)
+        .bind(current(cx).id)
+        .fetch_optional(pool(cx))
+        .await?;
+        if journal_id.is_some() {
+            return Ok(journal_id);
+        }
+    }
+    let path_journal = path
+        .strip_prefix("/journal/")
+        .and_then(|rest| rest.split('/').next())
+        .and_then(|value| Uuid::parse_str(value).ok())
+        .filter(|journal_id| {
+            data.journals
+                .iter()
+                .any(|journal| journal.id == *journal_id)
+        });
+    if path_journal.is_some() {
+        return Ok(path_journal);
+    }
+    Ok(data
+        .default_journal_id
+        .or_else(|| data.journals.first().map(|journal| journal.id)))
 }
 
 #[component]
 async fn journal_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl View> {
+    let current_id = current_journal_id(cx, data, path).await?;
+    let current_name = current_id.and_then(|id| {
+        data.journals
+            .iter()
+            .find(|journal| journal.id == id)
+            .map(|journal| journal.name.clone())
+    });
+    let todays_entry = data
+        .journal_recent
+        .iter()
+        .find(|entry| entry.entry_date == data.today && Some(entry.journal_id) == current_id);
+    let write_today = current_id
+        .map(|id| format!("/journal/entry/new?journal={id}"))
+        .unwrap_or_else(|| "/journal/setup".to_owned());
     Ok(view! {
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-head">
@@ -540,31 +614,34 @@ async fn journal_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl V
                 <span class="sub">(data.journals.len())</span>
             </div>
             <nav class="pf-nav" aria-label="Journals">
-                nav_link(href: "/journal", icon: "menu_book", label: "All journals", count: None, active: path == "/journal")
+                nav_link(href: write_today.clone(), icon: "edit_note", label: "Write today", count: None, active: false)
                 nav_link(href: "/journal/timeline", icon: "calendar_month", label: "Timeline", count: None, active: path.starts_with("/journal/timeline"))
-                <a href="/journal/new" class="pf-nav-link">
-                    <span class="left"><span class="icon icon-sm">"add"</span>"New entry"</span>
-                </a>
+                nav_link(href: "/journal/setup", icon: "settings", label: "Manage journals", count: None, active: path.starts_with("/journal/setup"))
             </nav>
         </div>
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Private journals"</div>
             for journal in &data.journals {
-                <a href=(format!("/journal/{}", journal.id)) class=(if path == format!("/journal/{}", journal.id) {"pf-nav-link active"} else {"pf-nav-link"})>
-                    <span class="left">
-                        <span class=(format!("pf-dot {}", journal.color))></span>
-                        <span class="truncate">(journal.name.to_owned())</span>
-                    </span>
-                    <span class="row" style="gap:4px">
-                        if journal.is_locked {
-                            <span class="icon" style="font-size:12px">"lock"</span>
-                        }
-                        <span class="count">(journal.entry_count)</span>
-                    </span>
-                </a>
+                <div class="pf-journal-nav-row">
+                    <a href=(format!("/journal/{}", journal.id)) class=(if current_id == Some(journal.id) && (path.starts_with("/journal/entry/") || path.starts_with(&format!("/journal/{}", journal.id))) {"pf-nav-link active"} else {"pf-nav-link"})>
+                        <span class="left">
+                            <span class=(format!("pf-dot {}", journal.color))></span>
+                            <span class="truncate">(journal.name.to_owned())</span>
+                        </span>
+                        <span class="row" style="gap:4px">
+                            if journal.is_locked {
+                                <span class="icon" style="font-size:12px">"lock"</span>
+                            }
+                            <span class="count">(journal.entry_count)</span>
+                        </span>
+                    </a>
+                    <a class="pf-btn ghost icon-only sm" href=(format!("/journal/entry/new?journal={}", journal.id)) title=(format!("Write in {} today", journal.name)) aria-label=(format!("Write in {} today", journal.name))>
+                        <span class="icon icon-xs">"add"</span>
+                    </a>
+                </div>
             }
             if data.journals.is_empty() {
-                <div class="pf-empty-mini">"No journals yet. Create one from Journal."</div>
+                <div class="pf-empty-mini">"No journals yet. Create one from Manage journals."</div>
             }
         </div>
         <div class="pf-sidebar-group">
@@ -574,12 +651,41 @@ async fn journal_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl V
                     <span class="small">(fmt_day(data.today))</span>
                     <span class="tiny muted">(format!("W{}", week_number(data.today)))</span>
                 </div>
-                <div class="muted small" style="margin-top:6px">"A private page for the day. Encrypted at rest."</div>
-                <a href="/journal/new" class="pf-btn sm" style="margin-top:8px;width:100%">
-                    <span class="icon icon-sm">"edit"</span>"Write today's entry"
-                </a>
+                if let Some(name) = &current_name {
+                    <div class="muted small" style="margin-top:4px">(format!("Writing in {name}"))</div>
+                }
+                if let Some(entry) = todays_entry {
+                    <a href=(format!("/journal/entry/{}", entry.id)) class="pf-btn sm" style="margin-top:8px;width:100%">
+                        <span class="icon icon-sm">"auto_stories"</span>"Open today's entry"
+                    </a>
+                } else {
+                    <a href=(write_today.clone()) class="pf-btn sm primary" style="margin-top:8px;width:100%">
+                        <span class="icon icon-sm">"edit"</span>"Write today's entry"
+                    </a>
+                }
+                if let Some(id) = current_id {
+                    <form method="get" action="/journal/entry/new" class="row" style="gap:4px;margin-top:6px">
+                        <input type="hidden" name="journal" value=(id.to_string())>
+                        <input class="pf-input" type="date" name="date" value=(data.today.format("%Y-%m-%d").to_string()) max=(data.today.format("%Y-%m-%d").to_string()) aria-label="Open an entry for a date" style="min-height:24px;font-size:10px">
+                        <button class="pf-btn ghost sm" type="submit" title="Open this day">"Open"</button>
+                    </form>
+                }
             </div>
         </div>
+        if !data.journal_recent.is_empty() {
+            <div class="pf-sidebar-group">
+                <div class="pf-sidebar-label">"Recent entries"</div>
+                <div class="pf-tree">
+                    for entry in data.journal_recent.iter().take(6) {
+                        <a class="pf-recent-entry" href=(format!("/journal/entry/{}", entry.id)) title=(entry.title.clone())>
+                            <span class="tiny muted nowrap">(fmt_day(entry.entry_date))</span>
+                            <span class="small truncate grow">(entry.title.as_str())</span>
+                            <span class=(format!("pf-dot {}", entry.journal_color)) title=(entry.journal_name.clone())></span>
+                        </a>
+                    }
+                </div>
+            </div>
+        }
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Encryption"</div>
             <div class="row small muted"><span class="pf-dot dot-green"></span>"AES-256-GCM at rest"</div>
@@ -649,7 +755,7 @@ async fn graph_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Jump to"</div>
             <nav class="pf-nav">
-                <a href="/notes" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"description"</span>"All notes"</span></a>
+                <a href="/notes" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"description"</span>"Vault"</span></a>
                 <a href="/search" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"search"</span>"Search"</span></a>
             </nav>
         </div>
@@ -688,7 +794,7 @@ pub async fn sidebar(cx: &Cx, data: &ShellData) -> Result<impl View> {
     let path = path(cx);
     let section = section(path);
     Ok(view! {
-        <aside class="pf-sidebar" id="pf-sidebar" aria-label="Workspace sidebar">
+        <aside class="pf-sidebar" id="pf-sidebar" aria-label="Workspace sidebar" data-context=(if section == "notes" { "notes-sidebar" } else { "" })>
             match section {
                 "notes" => notes_sidebar(data: data, path: path),
                 "journal" => journal_sidebar(data: data, path: path),
@@ -702,7 +808,7 @@ pub async fn sidebar(cx: &Cx, data: &ShellData) -> Result<impl View> {
 }
 
 fn nav_icon_for(path: &str) -> &'static str {
-    if path.starts_with("/notes") || path.starts_with("/daily") || path.starts_with("/templates") {
+    if path.starts_with("/notes") || path.starts_with("/templates") {
         "description"
     } else if path.starts_with("/journal") {
         "menu_book"
@@ -931,6 +1037,11 @@ pub async fn topbar(cx: &Cx, data: &ShellData) -> Result<impl View> {
                 </div>
             </div>
             <div class="pf-topbar-actions">
+                <a class="pf-btn ghost sm pf-topbar-inbox" href="/inbox" title="Inbox">
+                    <span class="icon icon-sm">"inbox"</span>
+                    <span class="pf-quick-label">"Inbox"</span>
+                    <span class=(if data.inbox_count > 0 { "pf-badge accent" } else { "pf-badge" })>(data.inbox_count)</span>
+                </a>
                 <button class="pf-btn ghost sm pf-search" type="button" data-open-search="true" title="Search · ⌘K">
                     <span class="icon icon-sm">"search"</span>
                     <span>"Search…"</span>
@@ -963,9 +1074,6 @@ pub async fn topbar(cx: &Cx, data: &ShellData) -> Result<impl View> {
             <button class="pf-tab-new" type="button" data-tab-actions="true" title="Tab actions" aria-label="Tab actions">
                 <span class="icon icon-xs">"more_horiz"</span>
             </button>
-            <span class="pf-muted small tab-inbox" style="margin-left:auto;padding:0 10px;display:flex;align-items:center">
-                (data.inbox_count) " in inbox"
-            </span>
         </div>
     })
 }

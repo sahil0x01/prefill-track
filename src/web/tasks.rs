@@ -211,10 +211,28 @@ pub async fn toggle_task(cx: &Cx, Form(form): Form<ToggleTaskForm>) -> Result<Se
     let id = *task_id(cx).map_err(|_| topcoat::router::error::not_found())?;
     let redirect = safe_return(form.redirect.as_deref(), "/");
     let row: Option<(String, bool)> = sqlx::query_as(
-        "UPDATE tasks SET completed = NOT completed,
-            completed_at = CASE WHEN completed THEN NULL ELSE now() END,
+        "UPDATE tasks t SET
+            completed = NOT t.completed,
+            completed_at = CASE WHEN t.completed THEN NULL ELSE now() END,
+            pre_completion_section_id = CASE WHEN t.completed THEN NULL ELSE t.section_id END,
+            section_id = CASE
+                WHEN t.completed THEN COALESCE(
+                    t.pre_completion_section_id,
+                    (SELECT s.id FROM project_sections s
+                     WHERE s.project_id = t.project_id AND NOT s.is_done
+                     ORDER BY s.sort_order, lower(s.name) LIMIT 1),
+                    t.section_id
+                )
+                ELSE COALESCE(
+                    (SELECT s.id FROM project_sections s
+                     WHERE s.project_id = t.project_id AND s.is_done
+                     ORDER BY s.sort_order, lower(s.name) LIMIT 1),
+                    t.section_id
+                )
+            END,
             updated_at = now()
-         WHERE id = $1 AND user_id = $2 RETURNING title, completed",
+         WHERE t.id = $1 AND t.user_id = $2
+         RETURNING t.title, t.completed",
     )
     .bind(id)
     .bind(user.id)
@@ -288,17 +306,65 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
             Some("Write a task title."),
         )));
     }
-    let (project_id, section_id) = validate_project(
+    let existing: Option<(bool, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
+        "SELECT completed, project_id, pre_completion_section_id
+         FROM tasks WHERE id=$1 AND user_id=$2",
+    )
+    .bind(id)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((completed, old_project_id, old_pre_completion)) = existing else {
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Task not found."),
+        )));
+    };
+    let (project_id, mut section_id) = validate_project(
         pool,
         user.id,
         parse_uuid(form.project_id.as_deref()),
         parse_uuid(form.section_id.as_deref()),
     )
     .await?;
+    let mut pre_completion_section_id = if completed { old_pre_completion } else { None };
+    if completed {
+        if project_id != old_project_id {
+            pre_completion_section_id = if let Some(project_id) = project_id {
+                sqlx::query_scalar::<_, Uuid>(
+                    "SELECT id FROM project_sections
+                     WHERE project_id=$1 AND NOT is_done
+                     ORDER BY sort_order, lower(name) LIMIT 1",
+                )
+                .bind(project_id)
+                .fetch_optional(pool)
+                .await?
+            } else {
+                None
+            };
+        }
+        if let Some(project_id) = project_id {
+            if let Some(done_section) = sqlx::query_scalar::<_, Uuid>(
+                "SELECT id FROM project_sections
+                 WHERE project_id=$1 AND is_done
+                 ORDER BY sort_order, lower(name) LIMIT 1",
+            )
+            .bind(project_id)
+            .fetch_optional(pool)
+            .await?
+            {
+                section_id = Some(done_section);
+            }
+        } else {
+            section_id = None;
+        }
+    }
     let labels = crate::services::notes::comma_list(form.labels.as_deref().unwrap_or(""));
     sqlx::query(
         "UPDATE tasks SET title=$3, notes=$4, due_date=$5, project_id=$6, section_id=$7,
-            priority=$8, labels=$9, is_focus=$10, updated_at=now()
+            priority=$8, labels=$9, is_focus=$10, pre_completion_section_id=$11,
+            updated_at=now()
          WHERE id=$1 AND user_id=$2",
     )
     .bind(id)
@@ -317,6 +383,7 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     .bind(form.priority.unwrap_or(2).clamp(1, 4))
     .bind(&labels)
     .bind(form.is_focus.as_deref() == Some("true"))
+    .bind(pre_completion_section_id)
     .execute(pool)
     .await?;
     Ok(see_other(flash_url(&redirect, Some("Task updated."), None)))

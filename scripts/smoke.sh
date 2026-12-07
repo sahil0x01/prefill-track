@@ -145,7 +145,7 @@ if [ -n "$BOARD" ]; then
 fi
 
 req POST /journals "name=Personal&description=Daily&color=dot-amber" 303
-JID=$(curl -sS -b "$JAR" -o /dev/null -w '%{redirect_url}' "$BASE/journal" | sed 's#.*/##')
+JID=$(idof "$(loc POST /journals "name=Personal&description=Daily&color=dot-amber")")
 if [ -n "$JID" ]; then
   ENTRY=$(loc POST "/journal/$JID/new" "date=2026-12-06")
   EID=$(idof "$ENTRY")
@@ -186,9 +186,8 @@ fi
 req GET /files "" 200
 req GET /settings "" 200 "$EMAIL"
 
-req GET /daily "" 303
-code=$(curl -sS -L -b "$JAR" -c "$JAR" -o "$OUT" -w '%{http_code}' "$BASE/daily")
-[ "$code" = 200 ] && grep -qF "Daily" "$OUT" && pass "GET /daily follows to note" || fail "GET /daily -> $code"
+req POST /notes/quick "kind=note" 303
+req GET /journal/today "" 303
 
 code=$(curl -sS -b "$JAR" -c "$JAR" -X POST -o /dev/null -w '%{http_code}' "$BASE/logout")
 [ "$code" = 303 ] && pass "POST /logout 303" || fail "POST /logout -> $code"

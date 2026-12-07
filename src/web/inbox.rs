@@ -163,7 +163,10 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                             <p class="pf-empty-copy">"Nothing is waiting. New captures from Quick Add land here, and you decide what they become."</p>
                             <div class="row">
                                 <button class="pf-btn" type="button" data-open-quick-add="true">"Quick add"</button>
-                                <a class="pf-btn ghost" href="/notes/new">"Write a note"</a>
+                                <form method="post" action="/notes/quick">
+                                    <input type="hidden" name="kind" value="note">
+                                    <button class="pf-btn ghost" type="submit">"Write a note"</button>
+                                </form>
                             </div>
                         </div>
                     } else {

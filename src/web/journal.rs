@@ -23,9 +23,12 @@ use crate::{
         prompt_for, save_entry, unlock,
     },
     state::{config, pool},
-    views::common::{
-        energy_label, flash_url, fmt_day, fmt_day_year, fmt_long_date, mood_label, query_value,
-        relative_time, streak_for_dates, today_for, truncate_chars,
+    views::{
+        common::{
+            energy_label, flash_url, fmt_day, fmt_day_year, fmt_long_date, mood_label, query_value,
+            relative_time, streak_for_dates, today_for, truncate_chars,
+        },
+        widgets::editor_toolbar,
     },
 };
 
@@ -163,9 +166,15 @@ async fn unlock_state(cx: &Cx, journal: &Journal) -> Result<bool> {
 
 #[route(GET "/(app)/journal")]
 pub async fn journal_home(cx: &Cx) -> Result<SeeOther> {
+    let _ = cx;
+    Ok(see_other("/journal/timeline"))
+}
+
+#[route(GET "/(app)/journal/today")]
+pub async fn journal_today(cx: &Cx) -> Result<SeeOther> {
     let user = current(cx);
     match default_journal(pool(cx), user.id).await? {
-        Some(id) => Ok(see_other(format!("/journal/{id}"))),
+        Some(id) => create_and_redirect(cx, id, today_for(user), None).await,
         None => Ok(see_other(flash_url("/journal/setup", None, None))),
     }
 }
@@ -577,12 +586,13 @@ pub async fn new_entry_page(cx: &Cx) -> Result<SeeOther> {
     let date = query_value(cx, "date")
         .and_then(|value| NaiveDate::parse_from_str(&value, "%Y-%m-%d").ok())
         .unwrap_or_else(|| today_for(current(cx)));
-    create_and_redirect(cx, journal_id, date).await
+    let mood = query_value(cx, "mood").and_then(|value| value.parse::<i16>().ok());
+    create_and_redirect(cx, journal_id, date, mood).await
 }
 
 #[route(POST "/(app)/journal/{journal_id}/today")]
 pub async fn today_entry(cx: &Cx) -> Result<SeeOther> {
-    create_and_redirect(cx, *journal_id(cx)?, today_for(current(cx))).await
+    create_and_redirect(cx, *journal_id(cx)?, today_for(current(cx)), None).await
 }
 
 #[route(POST "/(app)/journal/{journal_id}/new")]
@@ -592,10 +602,15 @@ pub async fn new_entry(cx: &Cx, Form(form): Form<NewEntryForm>) -> Result<SeeOth
         .as_deref()
         .and_then(|value| NaiveDate::parse_from_str(value, "%Y-%m-%d").ok())
         .unwrap_or_else(|| today_for(current(cx)));
-    create_and_redirect(cx, *journal_id(cx)?, date).await
+    create_and_redirect(cx, *journal_id(cx)?, date, None).await
 }
 
-async fn create_and_redirect(cx: &Cx, journal: Uuid, date: NaiveDate) -> Result<SeeOther> {
+async fn create_and_redirect(
+    cx: &Cx,
+    journal: Uuid,
+    date: NaiveDate,
+    mood: Option<i16>,
+) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
     let Some(record) = owned_journal(cx, journal).await? else {
@@ -634,7 +649,7 @@ async fn create_and_redirect(cx: &Cx, journal: Uuid, date: NaiveDate) -> Result<
             date,
             title: &title,
             markdown: "",
-            mood: None,
+            mood: mood.filter(|mood| (1..=5).contains(mood)),
             energy: None,
             weather: "",
             location: "",
@@ -644,7 +659,7 @@ async fn create_and_redirect(cx: &Cx, journal: Uuid, date: NaiveDate) -> Result<
         },
     )
     .await?;
-    Ok(see_other(format!("/journal/entry/{}", entry.id)))
+    Ok(see_other(format!("/journal/entry/{}?new=1", entry.id)))
 }
 
 #[page("/(app)/journal/entry/{entry_id}")]
@@ -687,6 +702,7 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
     .await?;
     let title = record.title.clone();
     let date = record.entry_date;
+    let is_new = query_value(cx, "new").is_some();
 
     Ok(view! {
         <div class="pf-note-shell">
@@ -716,31 +732,14 @@ pub async fn entry_page(cx: &Cx) -> Result<impl View> {
                     <div class="pf-note-wrap" data-editor="journal" data-note-id=(record.id.to_string()) data-save-url=(format!("/api/journal/{}", record.id)) data-mode="live" data-spellcheck=(if user.spellcheck { "true" } else { "false" })>
                         <textarea data-initial-html="true" hidden="true">(record.body_html.as_str())</textarea>
                         <div class="pf-note-headline">
-                            <input class="pf-note-title-input" data-note-title="true" value=(title.as_str()) maxlength="200" aria-label="Entry title">
+                            <input class="pf-note-title-input" data-note-title="true" value=(title.as_str()) maxlength="200" aria-label="Entry title" if is_new { data-select-title="true" }>
                             <div class="row wrap" style="gap:6px">
                                 <span class="pf-badge">(date.format("%A").to_string())</span>
                                 if let Some(mood) = record.mood { <span class="pf-mood-pill">(mood_label(mood))</span> }
                                 for tag in &record.tags { <span class="pf-tag">(format!("#{tag}"))</span> }
                             </div>
                         </div>
-                        <div class="pf-editor-toolbar" role="toolbar" aria-label="Formatting">
-                            <button type="button" data-cmd="bold" title="Bold"><b>"B"</b></button>
-                            <button type="button" data-cmd="italic" title="Italic"><i>"I"</i></button>
-                            <button type="button" data-cmd="strike" title="Strikethrough">"S"</button>
-                            <span class="pf-toolbar-sep"></span>
-                            <button type="button" data-cmd="h1" title="Heading 1">"H1"</button>
-                            <button type="button" data-cmd="h2" title="Heading 2">"H2"</button>
-                            <button type="button" data-cmd="bullet" title="Bullet list"><span class="icon icon-sm">"format_list_bulleted"</span></button>
-                            <button type="button" data-cmd="ordered" title="Numbered list"><span class="icon icon-sm">"format_list_numbered"</span></button>
-                            <button type="button" data-cmd="quote" title="Quote"><span class="icon icon-sm">"format_quote"</span></button>
-                            <button type="button" data-cmd="codeblock" title="Code block"><span class="icon icon-sm">"terminal"</span></button>
-                            <button type="button" data-cmd="callout" title="Callout"><span class="icon icon-sm">"lightbulb"</span></button>
-                            <button type="button" data-cmd="link" title="Link"><span class="icon icon-sm">"link"</span></button>
-                            <button type="button" data-cmd="wikilink" title="Link a note"><span class="icon icon-sm">"hub"</span></button>
-                            <button type="button" data-cmd="image" title="Upload image"><span class="icon icon-sm">"image"</span></button>
-                            <button type="button" data-cmd="math" title="Inline math"><span class="icon icon-sm">"functions"</span></button>
-                            <button type="button" data-cmd="mathblock" title="Math block"><span class="icon icon-sm">"data_object"</span></button>
-                        </div>
+                        editor_toolbar()
                         <div class="pf-tiptap" data-tiptap="true"></div>
                         <div class="pf-editor-foot"><span data-editor-count="true">(format!("{} words", record.word_count))</span><span class="tiny muted">"Encrypted on every save · ⌘S now"</span></div>
                     </div>
@@ -1362,7 +1361,7 @@ pub async fn journal_timeline(cx: &Cx) -> Result<impl View> {
             <div class="pf-content-main">
                 <div class="pf-page-head">
                     <div><div class="pf-eyebrow"><a href="/journal">"Journal"</a><span>"/"</span><span>"Timeline"</span></div><h1 class="pf-page-title display">"Timeline"</h1><p class="pf-page-sub">(format!("{} entries across {} journals. Locked journals stay out until unlocked.", total, journals.len()))</p></div>
-                    <div class="pf-actions"><a class="pf-btn primary" href="/journal/new"><span class="icon icon-sm">"add"</span>"New entry"</a></div>
+                    <div class="pf-actions"><a class="pf-btn primary" href="/journal/today"><span class="icon icon-sm">"edit_note"</span>"Write today"</a></div>
                 </div>
                 if !on_this_day.is_empty() {
                     <section class="pf-section" style="margin-top:0"><div class="pf-section-head"><div class="pf-section-title">"On this day"</div></div><div class="pf-card flush">
@@ -1372,7 +1371,7 @@ pub async fn journal_timeline(cx: &Cx) -> Result<impl View> {
                     </div></section>
                 }
                 if timeline.is_empty() {
-                    <div class="pf-empty page"><span class="icon icon-lg muted">"calendar_month"</span><div class="pf-empty-title">"No entries to show"</div><p class="pf-empty-copy">"Write an entry, or unlock a locked journal to include it in the timeline."</p><a class="pf-btn" href="/journal/new">"Write an entry"</a></div>
+                    <div class="pf-empty page"><span class="icon icon-lg muted">"calendar_month"</span><div class="pf-empty-title">"No entries to show"</div><p class="pf-empty-copy">"Write an entry, or unlock a locked journal to include it in the timeline."</p><a class="pf-btn" href="/journal/today">"Write today's entry"</a></div>
                 } else {
                     for (journal, entry) in &timeline {
                         <a class="pf-list-row" href=(format!("/journal/entry/{}", entry.id)) style="border-bottom:1px solid #1f1f1f">

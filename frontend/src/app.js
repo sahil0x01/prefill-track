@@ -361,6 +361,8 @@ function setupPalettes() {
     event.preventDefault();
     closeOverlay(commands);
     if (action === "quick-add") window.prefillOpenQuickAdd?.();
+    else if (action === "new-note") submitPost("/notes/quick", { kind: "note" });
+    else if (action === "new-board") submitPost("/notes/quick", { kind: "board" });
     else if (action === "search") openSearch();
     else if (action === "toggle-sidebar") document.body.classList.toggle("sidebar-open");
     else if (action === "signout") $("#pf-logout-form")?.submit();
@@ -486,7 +488,6 @@ function setupTabs() {
     tabs.push({ title, href: path, icon });
   }
   tabs = tabs.slice(-10);
-  const inboxLabel = container.querySelector(".tab-inbox")?.textContent || "";
   const persist = () => localStorage.setItem(storageKey, JSON.stringify(tabs));
 
   const closeTab = (href) => {
@@ -573,13 +574,6 @@ function setupTabs() {
     });
     container.appendChild(actions);
 
-    if (inboxLabel) {
-      const label = document.createElement("span");
-      label.className = "pf-muted small tab-inbox";
-      label.style.cssText = "margin-left:auto;padding:0 10px;display:flex;align-items:center";
-      label.textContent = inboxLabel.trim() || inboxLabel;
-      container.appendChild(label);
-    }
   }
 
   persist();
@@ -702,6 +696,57 @@ function setupBoardDrag() {
         redirect: currentLocation(),
       });
     }
+  });
+}
+
+function setupNotesUX() {
+  const tree = $("[data-folder-tree]");
+  if (tree) {
+    const key = "prefill.folders.closed.v1";
+    let closed = new Set();
+    try {
+      closed = new Set(JSON.parse(localStorage.getItem(key) || "[]"));
+    } catch {
+      closed = new Set();
+    }
+    const save = () => {
+      try {
+        localStorage.setItem(key, JSON.stringify([...closed]));
+      } catch {
+        /* ignore storage */
+      }
+    };
+    $$(".pf-tree-row.active", tree).forEach((link) => {
+      let details = link.closest("details[data-folder-id]");
+      while (details) {
+        details.open = true;
+        details = details.parentElement?.closest("details[data-folder-id]") || null;
+      }
+    });
+    $$("details[data-folder-id]", tree).forEach((details) => {
+      const id = details.dataset.folderId;
+      const hasActive = Boolean(details.querySelector(".pf-tree-row.active"));
+      if (closed.has(id) && !hasActive) details.open = false;
+      details.addEventListener("toggle", () => {
+        if (details.open) closed.delete(id);
+        else closed.add(id);
+        save();
+      });
+    });
+  }
+
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-create-folder]");
+    if (!button) return;
+    event.preventDefault();
+    const parent = button.dataset.folderParent || "";
+    const name = await promptValue({
+      title: "New folder",
+      label: "Folder name",
+      placeholder: "Folder name",
+      confirmLabel: "Create folder",
+    });
+    if (name) submitPost("/folders", { name, parent_id: parent, redirect: currentLocation() });
   });
 }
 
@@ -1124,6 +1169,9 @@ function contextItems(host) {
           if (next) submitPost(`/projects/${project}/sections/${id}/update`, { name: next });
         },
       },
+      host.dataset.sectionDone === "true"
+        ? { label: "Done column", icon: "task_alt", disabled: true, hint: "active" }
+        : { label: "Mark as done column", icon: "task_alt", action: () => submitPost(`/projects/${project}/sections/${id}/done`, { done: "true" }) },
       { separator: true },
       {
         label: "Delete column",
@@ -1251,6 +1299,24 @@ function contextItems(host) {
         danger: true,
         action: () => confirmAction(`Let go of “${title}”?`, "Delete capture", () => submitPost(`/inbox/${id}/delete`, { redirect: "/inbox" })),
       },
+    ];
+  }
+  if (type === "notes-sidebar") {
+    const folder = host.dataset.currentFolder || "";
+    return [
+      { label: "New note", icon: "note_add", action: () => submitPost("/notes/quick", { kind: "note", folder_id: folder }) },
+      {
+        label: "New folder",
+        icon: "create_new_folder",
+        action: async () => {
+          const name = await promptValue({ title: "New folder", label: "Folder name", placeholder: "Folder name", confirmLabel: "Create folder" });
+          if (name) submitPost("/folders", { name, parent_id: folder, redirect: currentLocation() });
+        },
+      },
+      { label: "New whiteboard", icon: "dashboard", action: () => submitPost("/notes/quick", { kind: "board", folder_id: folder }) },
+      { separator: true },
+      { label: "Search notes", icon: "search", href: "/search" },
+      { label: "Upload a file", icon: "upload_file", href: "/files" },
     ];
   }
   return [];
@@ -1583,7 +1649,25 @@ function boardObjectNode(object, ns, interactive) {
     Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
     return node;
   };
-  if (object.type === "frame") {
+  if (object.type === "stroke") {
+    const points = (object.points || [])
+      .map(([px, py]) => `${px},${py}`)
+      .join(" ");
+    if (points) {
+      g.appendChild(
+        make("polyline", {
+          class: "stroke-line",
+          points,
+          fill: "none",
+          stroke: object.stroke || "#a3a3a3",
+          "stroke-width": object.stroke_width || 2,
+          opacity: object.opacity || 1,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }),
+      );
+    }
+  } else if (object.type === "frame") {
     g.appendChild(
       make("rect", {
         class: "frame-bg",
@@ -1700,16 +1784,18 @@ function boardObjectNode(object, ns, interactive) {
       "stroke-width": 1,
     });
     g.appendChild(outline);
-    const handle = make("rect", {
-      class: "resize-handle",
-      x: w - 4,
-      y: h - 4,
-      width: 8,
-      height: 8,
-      fill: "#f59e0b",
-      opacity: 0,
-    });
-    g.appendChild(handle);
+    if (object.type !== "stroke") {
+      const handle = make("rect", {
+        class: "resize-handle",
+        x: w - 4,
+        y: h - 4,
+        width: 8,
+        height: 8,
+        fill: "#f59e0b",
+        opacity: 0,
+      });
+      g.appendChild(handle);
+    }
   }
   return g;
 }
@@ -1770,6 +1856,8 @@ class WhiteboardEditor {
     this.drag = null;
     this.defaultColor = "#1d1508";
     this.defaultStroke = "#525252";
+    this.defaultHighlight = "#f59e0b";
+    this.spaceDown = false;
     this.mount();
   }
 
@@ -1912,6 +2000,16 @@ class WhiteboardEditor {
     return this.snap ? Math.round(value / 16) * 16 : Math.round(value);
   }
 
+  brushSettings() {
+    if (this.tool === "pencil") {
+      return { color: this.defaultStroke, width: 1.5, opacity: 1 };
+    }
+    if (this.tool === "highlighter") {
+      return { color: this.defaultHighlight, width: 14, opacity: 0.3 };
+    }
+    return { color: this.defaultStroke, width: 2.5, opacity: 1 };
+  }
+
   setTool(tool) {
     this.tool = tool;
     this.canvas.dataset.tool = tool;
@@ -2016,7 +2114,7 @@ class WhiteboardEditor {
 
   bind() {
     this.canvas.addEventListener("pointerdown", (event) => {
-      if (event.button === 1 || this.tool === "pan" || event.target.closest(".pf-board-tools, .pf-board-style")) {
+      if (event.button === 1 || this.spaceDown || this.tool === "pan" || event.target.closest(".pf-board-tools, .pf-board-style")) {
         this.startPan(event);
         return;
       }
@@ -2053,7 +2151,36 @@ class WhiteboardEditor {
         return;
       }
       const point = this.toWorld(event);
+      const id = crypto.randomUUID ? crypto.randomUUID() : `obj-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      if (["pencil", "pen", "highlighter"].includes(this.tool)) {
+        const brush = this.brushSettings();
+        const object = {
+          id,
+          type: "stroke",
+          tool: this.tool,
+          x: 0,
+          y: 0,
+          w: 1,
+          h: 1,
+          points: [[point.x, point.y]],
+          text: "",
+          color: "transparent",
+          stroke: brush.color,
+          stroke_width: brush.width,
+          opacity: brush.opacity,
+        };
+        this.drag = { mode: "draw", object };
+        this.pushUndo();
+        this.board.objects.push(object);
+        this.selected = id;
+        this.dirty = true;
+        this.render();
+        this.canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
+      }
       const object = {
+        id,
         type: this.tool,
         x: this.snapValue(point.x),
         y: this.snapValue(point.y),
@@ -2083,6 +2210,17 @@ class WhiteboardEditor {
         this.render();
         return;
       }
+      if (this.drag.mode === "draw") {
+        const points = this.drag.object.points;
+        const last = points[points.length - 1];
+        if (!last || Math.hypot(point.x - last[0], point.y - last[1]) > 1.3) {
+          points.push([point.x, point.y]);
+          if (points.length > 5000) points.shift();
+          this.dirty = true;
+          this.render();
+        }
+        return;
+      }
       if (this.drag.mode === "move") {
         this.drag.object.x = this.snapValue(this.drag.x + point.x - this.drag.start.x);
         this.drag.object.y = this.snapValue(this.drag.y + point.y - this.drag.start.y);
@@ -2099,6 +2237,27 @@ class WhiteboardEditor {
 
     const endDrag = () => {
       if (!this.drag) return;
+      if (this.drag.mode === "draw") {
+        const object = this.drag.object;
+        const points = object.points || [];
+        if (points.length === 1) points.push([points[0][0] + 0.1, points[0][1] + 0.1]);
+        const xs = points.map((point) => point[0]);
+        const ys = points.map((point) => point[1]);
+        const minX = Math.min(...xs);
+        const minY = Math.min(...ys);
+        const maxX = Math.max(...xs);
+        const maxY = Math.max(...ys);
+        object.points = points.map(([x, y]) => [x - minX, y - minY]);
+        object.x = minX;
+        object.y = minY;
+        object.w = Math.max(1, maxX - minX);
+        object.h = Math.max(1, maxY - minY);
+        this.dirty = true;
+        this.drag = null;
+        this.scheduleSave();
+        this.render();
+        return;
+      }
       if (this.drag.mode === "create") {
         const object = this.drag.object;
         if (object.type !== "arrow" && object.type !== "line" && (object.w < 24 || object.h < 24)) {
@@ -2143,14 +2302,19 @@ class WhiteboardEditor {
       "wheel",
       (event) => {
         event.preventDefault();
-        const rect = this.canvas.getBoundingClientRect();
-        const cx = event.clientX - rect.left;
-        const cy = event.clientY - rect.top;
-        const previous = this.viewport.scale;
-        const next = Math.min(3, Math.max(0.25, previous * (event.deltaY < 0 ? 1.12 : 0.89)));
-        this.viewport.x = cx - ((cx - this.viewport.x) / previous) * next;
-        this.viewport.y = cy - ((cy - this.viewport.y) / previous) * next;
-        this.viewport.scale = next;
+        if (event.ctrlKey || event.metaKey) {
+          const rect = this.canvas.getBoundingClientRect();
+          const cx = event.clientX - rect.left;
+          const cy = event.clientY - rect.top;
+          const previous = this.viewport.scale;
+          const next = Math.min(4, Math.max(0.2, previous * (event.deltaY < 0 ? 1.12 : 0.89)));
+          this.viewport.x = cx - ((cx - this.viewport.x) / previous) * next;
+          this.viewport.y = cy - ((cy - this.viewport.y) / previous) * next;
+          this.viewport.scale = next;
+        } else {
+          this.viewport.x -= event.deltaX;
+          this.viewport.y -= event.deltaY;
+        }
         this.render();
       },
       { passive: false },
@@ -2220,6 +2384,26 @@ class WhiteboardEditor {
           this.render();
           this.scheduleSave();
         }
+        this.root.querySelectorAll("[data-board-stroke]").forEach((node) =>
+          node.classList.toggle("active", node === button),
+        );
+      }),
+    );
+    this.root.querySelectorAll("[data-board-highlight]").forEach((button) =>
+      button.addEventListener("click", () => {
+        const color = button.dataset.boardHighlight;
+        this.defaultHighlight = color;
+        const object = this.board.objects.find((candidate) => candidate.id === this.selected);
+        if (object && object.type === "stroke" && object.tool === "highlighter") {
+          this.pushUndo();
+          object.stroke = color;
+          this.dirty = true;
+          this.render();
+          this.scheduleSave();
+        }
+        this.root.querySelectorAll("[data-board-highlight]").forEach((node) =>
+          node.classList.toggle("active", node === button),
+        );
       }),
     );
     const imageInput = document.createElement("input");
@@ -2249,11 +2433,24 @@ class WhiteboardEditor {
     );
     this.root.addEventListener("keydown", (event) => {
       if (isTyping(document.activeElement)) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        this.spaceDown = true;
+        this.canvas.classList.add("space-pan");
+        return;
+      }
+      const shortcuts = { v: "select", h: "pan", p: "pencil", n: "pen", m: "highlighter" };
+      if (!event.metaKey && !event.ctrlKey && !event.altKey && shortcuts[event.key.toLowerCase()]) {
+        event.preventDefault();
+        this.setTool(shortcuts[event.key.toLowerCase()]);
+        return;
+      }
       if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
         this.deleteSelected();
       } else if (event.key === "Escape") {
         this.selected = null;
+        this.setTool("select");
         this.render();
       } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
         event.preventDefault();
@@ -2263,6 +2460,14 @@ class WhiteboardEditor {
         this.save();
       }
     });
+    const releaseSpace = (event) => {
+      if (event.code === "Space" || event.type === "blur") {
+        this.spaceDown = false;
+        this.canvas.classList.remove("space-pan");
+      }
+    };
+    this.root.addEventListener("keyup", releaseSpace);
+    window.addEventListener("blur", releaseSpace);
     this.root.tabIndex = 0;
   }
 
@@ -2417,6 +2622,11 @@ function boardEditorMarkup() {
         <button class="pf-board-tool" type="button" data-board-tool="arrow" title="Arrow"><span class="icon">arrow_right_alt</span></button>
         <button class="pf-board-tool" type="button" data-board-tool="line" title="Line"><span class="icon">horizontal_rule</span></button>
         <button class="pf-board-tool" type="button" data-board-tool="text" title="Text"><span class="icon">title</span></button>
+        <span class="pf-board-tool-sep"></span>
+        <button class="pf-board-tool" type="button" data-board-tool="pencil" title="Pencil"><span class="icon">edit</span></button>
+        <button class="pf-board-tool" type="button" data-board-tool="pen" title="Pen"><span class="icon">ink_pen</span></button>
+        <button class="pf-board-tool" type="button" data-board-tool="highlighter" title="Highlighter"><span class="icon">highlight</span></button>
+        <span class="pf-board-tool-sep"></span>
         <button class="pf-board-tool" type="button" data-board-tool="sticky" title="Sticky note"><span class="icon">sticky_note_2</span></button>
         <button class="pf-board-tool" type="button" data-board-tool="frame" title="Frame"><span class="icon">crop_free</span></button>
         <button class="pf-board-tool" type="button" data-board-tool="note" title="Link a note"><span class="icon">note_add</span></button>
@@ -2432,14 +2642,19 @@ function boardEditorMarkup() {
         <div class="row wrap">
           ${["#525252", "#a3a3a3", "#f59e0b", "#3b82f6", "#22c55e", "#ef4444"].map((color) => `<button class="pf-board-tool" type="button" data-board-stroke="${color}" title="${color}" style="border-color:#333"><span class="pf-dot" style="background:${color}"></span></button>`).join("")}
         </div>
+        <h4>Highlighter</h4>
+        <div class="row wrap">
+          ${["#f59e0b", "#22c55e", "#3b82f6", "#ec4899"].map((color) => `<button class="pf-board-tool${color === "#f59e0b" ? " active" : ""}" type="button" data-board-highlight="${color}" title="${color}" style="border-color:#333"><span class="pf-dot" style="background:${color}"></span></button>`).join("")}
+        </div>
         <div class="sep"></div>
         <label class="pf-checkline"><input type="checkbox" checked data-board-action="snap"> Snap to 16px</label>
+        <p class="tiny muted" style="margin:0;text-transform:none;letter-spacing:0">Space+drag pans · Ctrl/⌘+wheel zooms</p>
         <div class="row between small muted"><span data-board-status>0 objects</span><span class="row" style="gap:2px"><button class="pf-btn icon-only sm" type="button" data-board-action="zoom-out" aria-label="Zoom out"><span class="icon icon-sm">remove</span></button><button class="pf-btn icon-only sm" type="button" data-board-action="fit" aria-label="Fit"><span class="icon icon-sm">crop_free</span></button><button class="pf-btn icon-only sm" type="button" data-board-action="zoom-in" aria-label="Zoom in"><span class="icon icon-sm">add</span></button></span></div>
       </div>
       <div class="pf-board-minimap"></div>
       <div class="pf-board-empty pf-empty" data-board-empty="true" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:360px;max-width:80%;pointer-events:none">
         <div class="pf-empty-title">Empty whiteboard</div>
-        <p class="pf-empty-copy">Pick a shape from the toolbar, add a sticky, or link a note. Everything snaps to a 16px grid.</p>
+        <p class="pf-empty-copy">Pick a shape, draw with pencil/pen/highlighter, add a sticky, or link a note. Space+drag pans and Ctrl/⌘+wheel zooms.</p>
       </div>
       <div class="pf-board-bar" style="position:absolute;bottom:0;left:0;right:0;background:#0a0a0a">
         <div class="row">
@@ -2740,6 +2955,12 @@ function setupOthers() {
     textarea.addEventListener("input", resize);
     resize();
   });
+  $$("[data-select-title]").forEach((input) => {
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 80);
+  });
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -2753,6 +2974,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTaskEditor();
   setupContextMenuKeys();
   setupBoardDrag();
+  setupNotesUX();
   setupShellToggles();
   setupPasswordToggles();
   setupConfirms();

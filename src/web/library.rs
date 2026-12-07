@@ -449,13 +449,15 @@ pub async fn book_detail(cx: &Cx) -> Result<impl View> {
                     <div class="pf-card stack" style="gap:8px">
                         <div class="pf-card-title">"Reading note"</div>
                         if let Some((note_id, title)) = &linked_note {
-                            <a class="pf-btn sm" href=(format!("/notes/{note_id}"))>(truncate_chars(title, 32))</a>
+                            <p class="small muted" style="margin:0">"One note for this book: quotes, chapters, review and links."</p>
+                            <a class="pf-btn sm" href=(format!("/notes/{note_id}"))><span class="icon icon-sm">"description"</span>"Open reading note"</a>
+                            <span class="tiny muted truncate" title=(title.as_str())>(title.as_str())</span>
                         } else {
-                            <p class="small muted" style="margin:0">"Keep quotes, chapter notes and the review in one linked note."</p>
+                            <p class="small muted" style="margin:0">"Keep quotes, chapter notes and the review in one note."</p>
+                            <form method="post" action=(format!("/books/{}/note", record.id))>
+                                <button class="pf-btn sm" type="submit"><span class="icon icon-sm">"note_add"</span>"Create reading note"</button>
+                            </form>
                         }
-                        <form method="post" action=(format!("/books/{}/note", record.id))>
-                            <button class="pf-btn sm" type="submit">(if linked_note.is_some() { "Open a second note" } else { "Create reading note" })</button>
-                        </form>
                     </div>
                 </div>
 
@@ -865,6 +867,22 @@ pub async fn book_note(cx: &Cx) -> Result<SeeOther> {
             Some("Book not found."),
         )));
     };
+    if let Some(note_id) = record.note_id {
+        let linked: Option<Uuid> =
+            sqlx::query_scalar("SELECT id FROM notes WHERE id=$1 AND user_id=$2")
+                .bind(note_id)
+                .bind(user.id)
+                .fetch_optional(pool)
+                .await?;
+        if let Some(note_id) = linked {
+            return Ok(see_other(format!("/notes/{note_id}")));
+        }
+        sqlx::query("UPDATE books SET note_id=NULL, updated_at=now() WHERE id=$1 AND user_id=$2")
+            .bind(record.id)
+            .bind(user.id)
+            .execute(pool)
+            .await?;
+    }
     let title = format!("{} — reading notes", record.title);
     match create_note(pool, user.id, &title, "note", None, "", None).await {
         Ok(note) => {
@@ -874,12 +892,37 @@ pub async fn book_note(cx: &Cx) -> Result<SeeOther> {
                 .bind(note.id)
                 .execute(pool)
                 .await?;
-            Ok(see_other(format!("/notes/{}", note.id)))
+            Ok(see_other(format!("/notes/{}?new=1", note.id)))
+        }
+        Err(crate::services::notes::NoteError::DuplicateTitle) => {
+            let existing: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM notes WHERE user_id=$1 AND lower(title)=lower($2) LIMIT 1",
+            )
+            .bind(user.id)
+            .bind(&title)
+            .fetch_optional(pool)
+            .await?;
+            if let Some(note_id) = existing {
+                sqlx::query(
+                    "UPDATE books SET note_id=$3, updated_at=now() WHERE id=$1 AND user_id=$2",
+                )
+                .bind(record.id)
+                .bind(user.id)
+                .bind(note_id)
+                .execute(pool)
+                .await?;
+                return Ok(see_other(format!("/notes/{note_id}")));
+            }
+            Ok(see_other(flash_url(
+                &format!("/books/{}", record.id),
+                None,
+                Some("Could not open the reading note."),
+            )))
         }
         Err(_) => Ok(see_other(flash_url(
             &format!("/books/{}", record.id),
             None,
-            Some("A reading note with that title already exists."),
+            Some("Could not create the reading note."),
         ))),
     }
 }

@@ -65,6 +65,11 @@ pub struct SectionUpdateForm {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct SectionDoneForm {
+    pub done: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct AreaUpdateForm {
     pub name: String,
     pub color: Option<String>,
@@ -92,11 +97,13 @@ const DEFAULT_SECTIONS: [(&str, i32); 4] = [
 async fn create_default_sections(pool: &sqlx::PgPool, project_id: Uuid) -> Result<(), sqlx::Error> {
     for (name, sort_order) in DEFAULT_SECTIONS {
         sqlx::query(
-            "INSERT INTO project_sections (project_id, name, sort_order) VALUES ($1, $2, $3)",
+            "INSERT INTO project_sections (project_id, name, sort_order, is_done)
+             VALUES ($1, $2, $3, $4)",
         )
         .bind(project_id)
         .bind(name)
         .bind(sort_order)
+        .bind(name == "Published")
         .execute(pool)
         .await?;
     }
@@ -561,18 +568,99 @@ pub async fn update_section(cx: &Cx, Form(form): Form<SectionUpdateForm>) -> Res
     )))
 }
 
+#[route(POST "/(app)/projects/{project_id}/sections/{section_id}/done")]
+pub async fn set_done_section(cx: &Cx, Form(form): Form<SectionDoneForm>) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let project_id = project_id(cx)?;
+    let section_id = section_id(cx)?;
+    let owned: Option<Uuid> = sqlx::query_scalar(
+        "SELECT s.id FROM project_sections s JOIN projects p ON p.id=s.project_id
+         WHERE s.id=$1 AND s.project_id=$2 AND p.user_id=$3",
+    )
+    .bind(section_id)
+    .bind(project_id)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    if owned.is_none() {
+        return Ok(see_other(flash_url(
+            &format!("/projects/{project_id}?view=board"),
+            None,
+            Some("Column not found."),
+        )));
+    }
+    let done = form.done.as_deref() == Some("true");
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE project_sections SET is_done=FALSE WHERE project_id=$1")
+        .bind(project_id)
+        .execute(&mut *tx)
+        .await?;
+    if done {
+        sqlx::query("UPDATE project_sections SET is_done=TRUE WHERE id=$1 AND project_id=$2")
+            .bind(section_id)
+            .bind(project_id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query(
+            "UPDATE tasks SET
+                pre_completion_section_id = COALESCE(
+                    pre_completion_section_id,
+                    (SELECT id FROM project_sections
+                     WHERE project_id=$1 AND NOT is_done
+                     ORDER BY sort_order, lower(name) LIMIT 1)
+                ),
+                section_id = $3,
+                updated_at = now()
+             WHERE project_id=$1 AND user_id=$2 AND completed
+               AND section_id IS DISTINCT FROM $3",
+        )
+        .bind(project_id)
+        .bind(user.id)
+        .bind(section_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(see_other(flash_url(
+        &format!("/projects/{project_id}?view=board"),
+        Some(if done {
+            "Done column updated"
+        } else {
+            "Done column removed"
+        }),
+        None,
+    )))
+}
+
 #[route(POST "/(app)/projects/{project_id}/sections/{section_id}/delete")]
 pub async fn delete_section(cx: &Cx) -> Result<SeeOther> {
     let pool = pool(cx);
     let user = current(cx);
     let project_id = project_id(cx)?;
     let section_id = section_id(cx)?;
-    // Move cards to the next column (or the first remaining one) before
-    // removing a column so no task is lost from the board.
+    let deleting_done: Option<bool> = sqlx::query_scalar(
+        "SELECT s.is_done FROM project_sections s JOIN projects p ON p.id=s.project_id
+         WHERE s.id=$1 AND s.project_id=$2 AND p.user_id=$3",
+    )
+    .bind(section_id)
+    .bind(project_id)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(deleting_done) = deleting_done else {
+        return Ok(see_other(flash_url(
+            &format!("/projects/{project_id}?view=board"),
+            None,
+            Some("Column not found."),
+        )));
+    };
+    // Move cards to another non-done column where possible. Deleting the done
+    // column transfers the done role to its replacement.
     let replacement: Option<Uuid> = sqlx::query_scalar(
         "SELECT s.id FROM project_sections s
          JOIN projects p ON p.id=s.project_id
-         WHERE s.project_id=$1 AND s.id<>$2 AND p.user_id=$3
+         WHERE s.project_id=$1 AND s.id<>$2 AND p.user_id=$3 AND NOT s.is_done
          ORDER BY s.sort_order, lower(s.name) LIMIT 1",
     )
     .bind(project_id)
@@ -580,20 +668,35 @@ pub async fn delete_section(cx: &Cx) -> Result<SeeOther> {
     .bind(user.id)
     .fetch_optional(pool)
     .await?;
-    if let Some(replacement) = replacement {
-        sqlx::query("UPDATE tasks SET section_id=$3 WHERE section_id=$1 AND user_id=$2")
-            .bind(section_id)
-            .bind(user.id)
-            .bind(replacement)
-            .execute(pool)
-            .await?;
+    let replacement: Option<Uuid> = if replacement.is_some() {
+        replacement
     } else {
+        sqlx::query_scalar(
+            "SELECT s.id FROM project_sections s
+             JOIN projects p ON p.id=s.project_id
+             WHERE s.project_id=$1 AND s.id<>$2 AND p.user_id=$3
+             ORDER BY s.sort_order, lower(s.name) LIMIT 1",
+        )
+        .bind(project_id)
+        .bind(section_id)
+        .bind(user.id)
+        .fetch_optional(pool)
+        .await?
+    };
+    let Some(replacement) = replacement else {
         return Ok(see_other(flash_url(
-            &format!("/projects/{}?view=board", project_id),
+            &format!("/projects/{project_id}?view=board"),
             None,
             Some("A board needs at least one column."),
         )));
-    }
+    };
+    let mut tx = pool.begin().await?;
+    sqlx::query("UPDATE tasks SET section_id=$3 WHERE section_id=$1 AND user_id=$2")
+        .bind(section_id)
+        .bind(user.id)
+        .bind(replacement)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
         "DELETE FROM project_sections s USING projects p
          WHERE s.id = $2 AND s.project_id = p.id AND p.id = $1 AND p.user_id = $3",
@@ -601,8 +704,16 @@ pub async fn delete_section(cx: &Cx) -> Result<SeeOther> {
     .bind(project_id)
     .bind(section_id)
     .bind(user.id)
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
+    if deleting_done {
+        sqlx::query("UPDATE project_sections SET is_done=TRUE WHERE id=$1 AND project_id=$2")
+            .bind(replacement)
+            .bind(project_id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    tx.commit().await?;
     Ok(see_other(flash_url(
         &format!("/projects/{}?view=board", project_id),
         Some("Column removed"),
@@ -691,11 +802,29 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
     .await?;
     let open_tasks: Vec<TaskDisplay> = tasks.iter().filter(|t| !t.completed).cloned().collect();
     let done_tasks: Vec<TaskDisplay> = tasks.iter().filter(|t| t.completed).cloned().collect();
+    let board_columns: Vec<(ProjectSection, Vec<TaskDisplay>)> = sections
+        .iter()
+        .map(|section| {
+            let column_tasks = tasks
+                .iter()
+                .filter(|task| {
+                    task.section_id == Some(section.id) && (section.is_done || !task.completed)
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            (section.clone(), column_tasks)
+        })
+        .collect();
     let view_mode = crate::views::common::query_value(cx, "view")
         .unwrap_or_else(|| record.default_view.clone());
     let board = view_mode == "board";
     let today = today_for(user);
     let redirect = format!("/projects/{}", record.id);
+    let task_redirect = if board {
+        format!("/projects/{}?view=board", record.id)
+    } else {
+        redirect.clone()
+    };
     let (bar, percent) = progress(done_tasks.len() as i64, tasks.len() as i64);
 
     Ok(view! {
@@ -742,7 +871,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     <div class="pf-card-row">
                         <form method="post" action="/tasks" class="pf-create-row" style="max-width:none">
                             <input type="hidden" name="project_id" value=(record.id.to_string())>
-                            <input type="hidden" name="redirect" value=(format!("/projects/{}", record.id))>
+                            <input type="hidden" name="redirect" value=(task_redirect.clone())>
                             <input name="title" placeholder="Add a task to this project…" aria-label="Task title" required="true" maxlength="500">
                             if !sections.is_empty() {
                                 <select name="section_id" class="pf-select" aria-label="Column" style="width:auto;min-height:28px">
@@ -776,48 +905,70 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                         </div>
                     } else {
                         <div class="pf-board-columns">
-                            for section in &sections {
+                            for (section, column_tasks) in &board_columns {
                                 <div
                                     class="pf-board-column"
                                     data-board-column=(section.id.to_string())
                                     data-context="column"
                                     data-section-id=(section.id.to_string())
                                     data-section-name=(section.name.clone())
+                                    data-section-done=(if section.is_done { "true" } else { "false" })
                                     data-project-id=(record.id.to_string())
                                 >
                                     <div class="pf-board-column-head">
-                                        <div class="stack" style="gap:0;min-width:0">
-                                            <span class="pf-card-label truncate">(section.name.as_str())</span>
-                                            <span class="tiny muted">(format!("{} card{}", open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count(), if open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count() == 1 { "" } else { "s" }))</span>
+                                        <div class="stack" style="gap:2px;min-width:0">
+                                            <span class="row" style="gap:5px;min-width:0">
+                                                <span class="pf-board-column-name truncate">(section.name.as_str())</span>
+                                                if section.is_done {
+                                                    <span class="pf-badge success">"done"</span>
+                                                }
+                                            </span>
+                                            <span class="pf-board-column-meta">(format!(
+                                                "{} open · {} done",
+                                                column_tasks.iter().filter(|task| !task.completed).count(),
+                                                column_tasks.iter().filter(|task| task.completed).count()
+                                            ))</span>
                                         </div>
                                         <button class="pf-btn ghost icon-only sm" type="button" data-context-trigger="true" title="Column actions" aria-label="Column actions">
                                             <span class="icon icon-sm">"more_horiz"</span>
                                         </button>
                                     </div>
                                     <div class="pf-board-column-list" data-board-drop=(section.id.to_string())>
-                                        for task in open_tasks.iter().filter(|t| t.section_id == Some(section.id)) {
+                                        for task in column_tasks {
                                             <div
-                                                class="pf-board-card"
-                                                draggable="true"
+                                                class=(if task.completed { "pf-board-card completed" } else { "pf-board-card" })
+                                                draggable=(if task.completed { "false" } else { "true" })
                                                 data-board-card=(task.id.to_string())
                                                 data-context="task"
                                                 data-task-id=(task.id.to_string())
                                                 data-task-title=(task.title.clone())
-                                                data-task-completed="false"
+                                                data-task-completed=(if task.completed { "true" } else { "false" })
                                                 data-task-focus=(if task.is_focus { "true" } else { "false" })
                                                 data-task-project=(record.id.to_string())
-                                                data-task-redirect=(format!("/projects/{}?view=board", record.id))
+                                                data-task-redirect=(task_redirect.clone())
                                             >
-                                                <div class="row between" style="align-items:flex-start;gap:6px">
-                                                    <button class="task-title task-open" type="button" data-edit-task=(task.id.to_string())>(task.title.as_str())</button>
+                                                <div class="pf-board-card-head">
+                                                    <form method="post" action=(format!("/tasks/{}/toggle", task.id)) style="line-height:0">
+                                                        <input type="hidden" name="redirect" value=(task_redirect.clone())>
+                                                        <button class=(if task.completed { "pf-check done" } else { "pf-check" }) type="submit" aria-label=(if task.completed { "Reopen task" } else { "Complete task" }) title="Toggle complete">
+                                                            <span class="icon icon-xs">"check"</span>
+                                                        </button>
+                                                    </form>
+                                                    <button class="task-title task-open grow" type="button" data-edit-task=(task.id.to_string())>(task.title.as_str())</button>
                                                     <span class=(format!("pf-priority p{}", task.priority))>(format!("P{}", task.priority))</span>
+                                                    <button class="pf-btn ghost icon-only sm pf-board-card-menu" type="button" data-context-trigger="true" title="Card actions" aria-label="Card actions">
+                                                        <span class="icon icon-xs">"more_horiz"</span>
+                                                    </button>
                                                 </div>
                                                 <div class="pf-task-meta">
                                                     if let Some(due) = task.due_date {
                                                         <span>(fmt_day(due))</span>
                                                     }
-                                                    if task.is_focus {
+                                                    if task.is_focus && !task.completed {
                                                         <span class="pf-badge accent">"focus"</span>
+                                                    }
+                                                    if task.completed {
+                                                        <span class="pf-badge success">"completed"</span>
                                                     }
                                                     for label in task.labels.iter().take(2) {
                                                         <span class="pf-tag">(label.as_str())</span>
@@ -828,18 +979,20 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                                 </div>
                                             </div>
                                         }
-                                        if open_tasks.iter().all(|t| t.section_id != Some(section.id)) {
-                                            <div class="pf-board-column-empty">"Drop a card here"</div>
+                                        if column_tasks.is_empty() {
+                                            <div class="pf-board-column-empty">(if section.is_done { "Completed tasks land here." } else { "Drop a card here" })</div>
                                         }
                                     </div>
-                                    <form method="post" action="/tasks" class="pf-board-add-card">
-                                        <input type="hidden" name="project_id" value=(record.id.to_string())>
-                                        <input type="hidden" name="section_id" value=(section.id.to_string())>
-                                        <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
-                                        <input type="hidden" name="priority" value="2">
-                                        <input class="pf-input" name="title" placeholder="Add a card…" aria-label="Add task" required="true" maxlength="500">
-                                        <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Add task"><span class="icon icon-sm">"add"</span></button>
-                                    </form>
+                                    if !section.is_done {
+                                        <form method="post" action="/tasks" class="pf-board-add-card">
+                                            <input type="hidden" name="project_id" value=(record.id.to_string())>
+                                            <input type="hidden" name="section_id" value=(section.id.to_string())>
+                                            <input type="hidden" name="redirect" value=(task_redirect.clone())>
+                                            <input type="hidden" name="priority" value="2">
+                                            <input class="pf-input" name="title" placeholder="Add a card…" aria-label="Add task" required="true" maxlength="500">
+                                            <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Add task"><span class="icon icon-sm">"add"</span></button>
+                                        </form>
+                                    }
                                 </div>
                             }
                             <div class="pf-board-column pf-board-add-column">
@@ -870,7 +1023,9 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                 let section_tasks: Vec<&TaskDisplay> = open_tasks.iter().filter(|task| task.section_id == Some(section.id)).collect();
                                 <div class="pf-card flush" style="margin-bottom:10px" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-project-id=(record.id.to_string())>
                                     <div class="pf-card-row row between" style="background:var(--pf-bg-chrome)">
-                                        <span class="row" style="gap:6px"><span class="icon icon-sm muted">"view_kanban"</span><span class="pf-card-label">(section.name.as_str())</span><span class="tiny muted">(section_tasks.len())</span></span>
+                                        <span class="row" style="gap:6px"><span class="icon icon-sm muted">"view_kanban"</span><span class="pf-card-label">(section.name.as_str())</span><span class="tiny muted">(section_tasks.len())</span>
+                                            if section.is_done { <span class="pf-badge success">"done"</span> }
+                                        </span>
                                         <button class="pf-btn ghost icon-only sm" type="button" data-context-trigger="true" title="Column actions" aria-label="Column actions"><span class="icon icon-sm">"more_horiz"</span></button>
                                     </div>
                                     if section_tasks.is_empty() {
@@ -995,9 +1150,15 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     <h3>"Columns"</h3>
                     <div class="pf-card compact stack" style="gap:4px">
                         for section in &sections {
-                            <div class="row between small" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-project-id=(record.id.to_string())>
-                                <span class="row" style="gap:6px"><span class="pf-dot dot-cyan"></span>(section.name.as_str())</span>
-                                <span class="muted">(open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count())</span>
+                            <div class="row between small" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-section-done=(if section.is_done { "true" } else { "false" }) data-project-id=(record.id.to_string())>
+                                <span class="row" style="gap:6px"><span class="pf-dot dot-cyan"></span>(section.name.as_str())
+                                    if section.is_done { <span class="pf-badge success">"done"</span> }
+                                </span>
+                                <span class="muted">(format!(
+                                    "{} / {}",
+                                    tasks.iter().filter(|t| t.section_id == Some(section.id) && !t.completed).count(),
+                                    tasks.iter().filter(|t| t.section_id == Some(section.id) && t.completed).count()
+                                ))</span>
                             </div>
                         }
                         if sections.is_empty() {

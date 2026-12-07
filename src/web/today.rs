@@ -1,5 +1,4 @@
 use chrono::{DateTime, NaiveDate, Timelike, Utc};
-use sqlx::FromRow;
 use topcoat::{
     Result,
     context::Cx,
@@ -24,11 +23,6 @@ use crate::{
     },
     web::tasks::TASK_SELECT,
 };
-
-#[derive(Debug, FromRow)]
-struct DailyNote {
-    title: String,
-}
 
 #[page("/(app)")]
 pub async fn today(cx: &Cx) -> Result<impl View> {
@@ -138,14 +132,6 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
         None
     };
     let prompt = prompt_for(today);
-
-    let daily_note: Option<DailyNote> = sqlx::query_as(
-        "SELECT title FROM notes WHERE user_id=$1 AND kind='daily' AND daily_date=$2 LIMIT 1",
-    )
-    .bind(user.id)
-    .bind(today)
-    .fetch_optional(pool)
-    .await?;
 
     let events: Vec<DateTime<Utc>> = sqlx::query_scalar(
         "SELECT occurred_at FROM activity_events WHERE user_id=$1 AND occurred_at >= now() - interval '370 days'",
@@ -346,27 +332,13 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
                                 <a href=(format!("/journal/entry/{}", entry.id)) class="pf-btn sm" style="margin-top:8px;width:100%">"Open entry"</a>
                             } else {
                                 <div class="small muted" style="margin-top:6px">(prompt)</div>
-                                <a class="pf-btn sm primary" href=(format!("/journal/new?journal={}&date={}", journal.id, today.format("%Y-%m-%d"))) style="margin-top:8px;width:100%">
+                                <a class="pf-btn sm primary" href=(format!("/journal/entry/new?journal={}&date={}", journal.id, today.format("%Y-%m-%d"))) style="margin-top:8px;width:100%">
                                     <span class="icon icon-sm">"edit"</span>"Write today's entry"
                                 </a>
                             }
                         } else {
                             <div class="small muted">"No journal yet."</div>
                             <a class="pf-btn sm" href="/journal" style="margin-top:8px">"Create a journal"</a>
-                        }
-                    </div>
-                </div>
-
-                <div class="pf-context-section">
-                    <h3>"Daily note"</h3>
-                    <div class="pf-card compact">
-                        if let Some(note) = &daily_note {
-                            <a href=(format!("/daily/{}", today.format("%Y-%m-%d"))) class="small" style="font-weight:600">(note.title.as_str())</a>
-                            <div class="muted small" style="margin-top:3px">"Plan, log and freeform notes for today."</div>
-                            <a class="pf-btn sm" href=(format!("/daily/{}", today.format("%Y-%m-%d"))) style="margin-top:8px">"Open daily note"</a>
-                        } else {
-                            <div class="small muted">"No daily note for today. It starts from your template and pulls in the day's plan."</div>
-                            <a class="pf-btn sm" href=(format!("/daily/{}", today.format("%Y-%m-%d"))) style="margin-top:8px">"Create daily note"</a>
                         }
                     </div>
                 </div>

@@ -264,16 +264,6 @@ pub async fn create_user(
         .bind(user.id)
         .execute(&mut *tx)
         .await?;
-    let daily: Uuid = sqlx::query_scalar(
-        "INSERT INTO folders (user_id, name, sort_order) VALUES ($1, 'Daily', 1) RETURNING id",
-    )
-    .bind(user.id)
-    .fetch_one(&mut *tx)
-    .await?;
-    sqlx::query("INSERT INTO folders (user_id, name, sort_order) VALUES ($1, 'Templates', 2)")
-        .bind(user.id)
-        .execute(&mut *tx)
-        .await?;
     let personal: Uuid =
         sqlx::query_scalar("SELECT id FROM journals WHERE user_id = $1 AND name = 'Personal'")
             .bind(user.id)
@@ -284,7 +274,6 @@ pub async fn create_user(
         .bind(personal)
         .execute(&mut *tx)
         .await?;
-    let _ = daily;
     let user: User = sqlx::query_as("SELECT * FROM users WHERE id = $1")
         .bind(user.id)
         .fetch_one(&mut *tx)

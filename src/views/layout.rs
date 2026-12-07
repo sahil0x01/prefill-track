@@ -150,17 +150,14 @@ pub(crate) async fn command_palette(cx: &Cx) -> Result<impl View> {
                     <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="Quick add" data-action="quick-add">
                         <span class="icon icon-sm">"add"</span><span>"Quick add"</span><span class="shortcut pf-kbd">"q"</span>
                     </button>
-                    <a class="pf-palette-item" href="/notes/new" data-palette-item="commands" data-label="New note">
+                    <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="New note" data-action="new-note">
                         <span class="icon icon-sm">"description"</span><span>"New note"</span>
-                    </a>
-                    <a class="pf-palette-item" href="/notes/new?kind=board" data-palette-item="commands" data-label="New whiteboard">
+                    </button>
+                    <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="New whiteboard" data-action="new-board">
                         <span class="icon icon-sm">"dashboard"</span><span>"New whiteboard"</span>
-                    </a>
-                    <a class="pf-palette-item" href="/daily" data-palette-item="commands" data-label="Daily note">
-                        <span class="icon icon-sm">"today"</span><span>"Open today's daily note"</span>
-                    </a>
-                    <a class="pf-palette-item" href="/journal/new" data-palette-item="commands" data-label="New journal entry">
-                        <span class="icon icon-sm">"edit"</span><span>"New journal entry"</span>
+                    </button>
+                    <a class="pf-palette-item" href="/journal/today" data-palette-item="commands" data-label="Write today's journal entry">
+                        <span class="icon icon-sm">"edit"</span><span>"Write today's journal entry"</span>
                     </a>
                     <a class="pf-palette-item" href="/projects?new=1" data-palette-item="commands" data-label="New project">
                         <span class="icon icon-sm">"folder_open"</span><span>"New project"</span>

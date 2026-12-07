@@ -11,8 +11,8 @@ The product is built from the 26 designs in `stitch_prefill_personal_workspace/`
 - **Habits** — weekly grid, per-habit streaks, 20/26-week heatmaps, minute logs and a local focus timer.
 - **Library** — books, reading sessions, progress, ratings, reviews and a linked reading note.
 - **Ideas, Activity, Weekly review** — an idea shelf with promotion, a factual activity index, and a weekly review assembled from real records.
-- **Notes** — vault with folders and tags, TipTap + Markdown source + reading modes, autosave, `[[wikilinks]]`, backlinks, properties, templates, daily notes, split panes, graph view.
-- **Whiteboards** — an infinite-canvas editor with select/pan/shapes/arrows/text/sticky/frames/note links/images, JSON persistence, SVG previews and embeds in notes.
+- **Notes** — vault with folders and tags, TipTap + Markdown source + reading modes, autosave, `[[wikilinks]]`, backlinks, properties, templates, split panes, graph view.
+- **Whiteboards** — an infinite-canvas editor with select/pan/shapes/arrows/text/sticky/frames/note links/images, pencil/pen/highlighter strokes, JSON persistence, SVG previews and embeds in notes.
 - **Files** — Cloudflare R2 (or any S3 API) uploads with a local-disk fallback, magic-byte content sniffing, authenticated serving and a media library.
 - **Journal** — multiple journals, one entry per date, AES-256-GCM encrypted bodies, optional passcode lock, calendar, timeline, on-this-day, streak and mood metadata.
 - **Search** — cross-entity search, saved searches, command palette/quick switcher APIs and a graph data API.

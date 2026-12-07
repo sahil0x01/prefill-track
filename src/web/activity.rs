@@ -176,7 +176,10 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
                         <p class="pf-empty-copy">"Create a task, save a note, check a habit or log a reading session. Real events appear here as you work."</p>
                         <div class="row">
                             <a class="pf-btn" href="/">"Go to Today"</a>
-                            <a class="pf-btn ghost" href="/notes/new">"Write a note"</a>
+                            <form method="post" action="/notes/quick">
+                                <input type="hidden" name="kind" value="note">
+                                <button class="pf-btn ghost" type="submit">"Write a note"</button>
+                            </form>
                         </div>
                     </div>
                 } else {

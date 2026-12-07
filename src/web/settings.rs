@@ -218,9 +218,11 @@ pub async fn settings_page(cx: &Cx) -> Result<impl View> {
                             <div class="row between small"><span class="muted">"Code"</span><span>"Highlighted fenced blocks"</span></div>
                         </div>
                         <div class="stack" style="gap:6px">
-                            <a class="pf-btn ghost sm" href="/notes/new">"Try the editor"</a>
+                            <form method="post" action="/notes/quick">
+                                <input type="hidden" name="kind" value="note">
+                                <button class="pf-btn ghost sm" type="submit">"Try the editor"</button>
+                            </form>
                             <a class="pf-btn ghost sm" href="/templates">"Manage templates"</a>
-                            <a class="pf-btn ghost sm" href="/daily">"Open daily note"</a>
                         </div>
                     </div>
                 </section>

@@ -36,6 +36,7 @@ fn validate_object(value: &Value) -> Option<Value> {
             | "sticky"
             | "note"
             | "image"
+            | "stroke"
     ) {
         return None;
     }
@@ -54,6 +55,38 @@ fn validate_object(value: &Value) -> Option<Value> {
         .chars()
         .take(2000)
         .collect::<String>();
+    let tool = value
+        .get("tool")
+        .and_then(Value::as_str)
+        .filter(|tool| matches!(*tool, "pencil" | "pen" | "highlighter"))
+        .unwrap_or("pen");
+    let stroke_width = number("stroke_width", 2.0, 0.5, 40.0);
+    let opacity = number("opacity", 1.0, 0.05, 1.0);
+    let points: Vec<Value> = value
+        .get("points")
+        .and_then(Value::as_array)
+        .map(|points| {
+            points
+                .iter()
+                .take(5000)
+                .filter_map(|point| {
+                    let pair = point.as_array()?;
+                    let x = pair.first()?.as_f64()?;
+                    let y = pair.get(1)?.as_f64()?;
+                    if !x.is_finite() || !y.is_finite() {
+                        return None;
+                    }
+                    Some(json!([
+                        x.clamp(-10000.0, 10000.0),
+                        y.clamp(-10000.0, 10000.0)
+                    ]))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if kind == "stroke" && points.is_empty() {
+        return None;
+    }
     let id = value
         .get("id")
         .and_then(Value::as_str)
@@ -82,16 +115,21 @@ fn validate_object(value: &Value) -> Option<Value> {
         .and_then(Value::as_str)
         .and_then(|id| Uuid::parse_str(id).ok())
         .map(|id| id.to_string());
+    let min_size = if kind == "stroke" { 1.0 } else { 8.0 };
     Some(json!({
         "id": id,
         "type": kind,
         "x": number("x", 80.0, -10000.0, 10000.0),
         "y": number("y", 80.0, -10000.0, 10000.0),
-        "w": number("w", default_size(kind).0, 8.0, 5000.0),
-        "h": number("h", default_size(kind).1, 8.0, 5000.0),
+        "w": number("w", default_size(kind).0, min_size, 5000.0),
+        "h": number("h", default_size(kind).1, min_size, 5000.0),
         "text": text,
         "color": color,
         "stroke": stroke,
+        "tool": tool,
+        "points": points,
+        "stroke_width": stroke_width,
+        "opacity": opacity,
         "note_id": note_id,
         "media_id": media_id,
     }))
@@ -114,6 +152,7 @@ fn default_size(kind: &str) -> (f64, f64) {
         "text" => (160.0, 32.0),
         "arrow" | "line" => (180.0, 0.1),
         "image" => (200.0, 140.0),
+        "stroke" => (1.0, 1.0),
         _ => (160.0, 100.0),
     }
 }
@@ -181,6 +220,38 @@ pub fn render_preview(board: Option<&Value>) -> String {
             .filter(|c| valid_color(c))
             .unwrap_or("#525252");
         let label = html_escape::encode_text(text);
+        if kind == "stroke" {
+            let width = object
+                .get("stroke_width")
+                .and_then(Value::as_f64)
+                .unwrap_or(2.0)
+                .clamp(0.5, 40.0);
+            let opacity = object
+                .get("opacity")
+                .and_then(Value::as_f64)
+                .unwrap_or(1.0)
+                .clamp(0.05, 1.0);
+            let points = object
+                .get("points")
+                .and_then(Value::as_array)
+                .map(|points| {
+                    points
+                        .iter()
+                        .filter_map(|point| {
+                            let pair = point.as_array()?;
+                            let px = pair.first()?.as_f64()?;
+                            let py = pair.get(1)?.as_f64()?;
+                            Some(format!("{},{}", x + px, y + py))
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .unwrap_or_default();
+            svg.push_str(&format!(
+                "<polyline points=\"{points}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"{width}\" opacity=\"{opacity}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+            ));
+            continue;
+        }
         match kind {
             "frame" => {
                 svg.push_str(&format!(
@@ -346,5 +417,30 @@ mod tests {
         assert!(valid_color("#fff"));
         assert!(valid_color("#ff00aa"));
         assert!(!valid_color("url(javascript:alert(1))"));
+    }
+
+    #[test]
+    fn freehand_strokes_keep_points_and_render_previews() {
+        let board = validate_board(json!({
+            "objects": [{
+                "type": "stroke",
+                "tool": "highlighter",
+                "x": 10,
+                "y": 20,
+                "w": 40,
+                "h": 15,
+                "stroke": "#f59e0b",
+                "stroke_width": 14,
+                "opacity": 0.3,
+                "points": [[0.0, 0.0], [20.0, 8.0], [40.0, 15.0]]
+            }]
+        }));
+        let object = &board["objects"][0];
+        assert_eq!(object["type"], "stroke");
+        assert_eq!(object["tool"], "highlighter");
+        assert_eq!(object["points"].as_array().unwrap().len(), 3);
+        let preview = render_preview(Some(&board));
+        assert!(preview.contains("<polyline"));
+        assert!(preview.contains("#f59e0b"));
     }
 }
