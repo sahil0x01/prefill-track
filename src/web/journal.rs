@@ -76,6 +76,12 @@ pub struct EntryMetaForm {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct MoodForm {
+    pub mood: Option<i16>,
+    pub redirect: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct EmptyForm {}
 
 #[derive(Debug, Clone)]
@@ -917,6 +923,60 @@ pub async fn entry_meta(cx: &Cx, Form(form): Form<EntryMetaForm>) -> Result<SeeO
         Some("Entry details saved"),
         None,
     )))
+}
+
+#[route(POST "/(app)/journal/entries/{entry_id}/mood")]
+pub async fn entry_mood(cx: &Cx, Form(form): Form<MoodForm>) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let fallback = format!("/journal/entry/{}", entry_id(cx)?);
+    let redirect = form
+        .redirect
+        .as_deref()
+        .filter(|value| value.starts_with('/') && !value.starts_with("//"))
+        .unwrap_or(&fallback)
+        .to_owned();
+    let entry: Option<(Uuid, Uuid)> =
+        sqlx::query_as("SELECT id, journal_id FROM journal_entries WHERE id=$1 AND user_id=$2")
+            .bind(entry_id(cx)?)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?;
+    let Some((id, journal_id)) = entry else {
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Entry not found."),
+        )));
+    };
+    let Some(journal) = owned_journal(cx, journal_id).await? else {
+        return Ok(see_other(flash_url(
+            "/journal",
+            None,
+            Some("Journal not found."),
+        )));
+    };
+    if !unlock_state(cx, &journal).await? {
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Unlock the journal first."),
+        )));
+    }
+    let Some(mood) = form.mood.filter(|mood| (1..=5).contains(mood)) else {
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Choose a mood between 1 and 5."),
+        )));
+    };
+    sqlx::query("UPDATE journal_entries SET mood=$3, updated_at=now() WHERE id=$1 AND user_id=$2")
+        .bind(id)
+        .bind(user.id)
+        .bind(mood)
+        .execute(pool)
+        .await?;
+    Ok(see_other(redirect))
 }
 
 #[route(POST "/(app)/journal/entry/{entry_id}/delete")]
