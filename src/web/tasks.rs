@@ -1,10 +1,13 @@
 use chrono::NaiveDate;
 use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::FromRow;
 use topcoat::{
     Result,
     context::Cx,
     router::{
-        content::Form,
+        StatusCode,
+        content::{Form, Json},
         error::{SeeOther, see_other},
         page, path_param, route,
     },
@@ -50,7 +53,7 @@ pub struct UpdateTaskForm {
     pub section_id: Option<String>,
     pub priority: Option<i16>,
     pub labels: Option<String>,
-    pub board_status: Option<String>,
+    pub is_focus: Option<String>,
     pub redirect: Option<String>,
 }
 
@@ -61,8 +64,23 @@ pub struct DeleteTaskForm {
 
 #[derive(Debug, Deserialize)]
 pub struct MoveTaskForm {
-    pub board_status: String,
+    pub board_status: Option<String>,
+    pub section_id: Option<String>,
     pub redirect: Option<String>,
+}
+
+#[derive(Debug, FromRow)]
+struct TaskEditRow {
+    id: Uuid,
+    title: String,
+    notes: String,
+    priority: i16,
+    due_date: Option<NaiveDate>,
+    completed: bool,
+    is_focus: bool,
+    labels: Vec<String>,
+    project_id: Option<Uuid>,
+    section_id: Option<Uuid>,
 }
 
 fn parse_date(value: Option<&str>) -> Option<NaiveDate> {
@@ -80,8 +98,9 @@ fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
 pub const TASK_SELECT: &str =
     "SELECT t.id, t.title, t.priority, t.due_date, t.completed, t.is_focus,
             t.project_id, p.name AS project_name, p.color AS project_color,
-            t.labels, t.note_id, t.board_status
-     FROM tasks t LEFT JOIN projects p ON p.id = t.project_id";
+            t.labels, t.note_id, t.section_id
+     FROM tasks t
+     LEFT JOIN projects p ON p.id = t.project_id";
 
 pub(crate) async fn validate_project(
     pool: &sqlx::PgPool,
@@ -98,14 +117,30 @@ pub(crate) async fn validate_project(
     } else {
         None
     };
-    let section_id = if let (Some(section_id), Some(project_id)) = (section_id, project_id) {
-        sqlx::query_scalar::<_, Uuid>(
-            "SELECT id FROM project_sections WHERE id = $1 AND project_id = $2",
-        )
-        .bind(section_id)
-        .bind(project_id)
-        .fetch_optional(pool)
-        .await?
+    let section_id = if let Some(project_id) = project_id {
+        let selected = if let Some(section_id) = section_id {
+            sqlx::query_scalar::<_, Uuid>(
+                "SELECT id FROM project_sections WHERE id = $1 AND project_id = $2",
+            )
+            .bind(section_id)
+            .bind(project_id)
+            .fetch_optional(pool)
+            .await?
+        } else {
+            None
+        };
+        match selected {
+            Some(section_id) => Some(section_id),
+            None => {
+                sqlx::query_scalar::<_, Uuid>(
+                    "SELECT id FROM project_sections WHERE project_id = $1
+                     ORDER BY sort_order, lower(name) LIMIT 1",
+                )
+                .bind(project_id)
+                .fetch_optional(pool)
+                .await?
+            }
+        }
     } else {
         None
     };
@@ -261,16 +296,9 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     )
     .await?;
     let labels = crate::services::notes::comma_list(form.labels.as_deref().unwrap_or(""));
-    let board_status = match form.board_status.as_deref() {
-        Some("ideas") => "ideas".to_owned(),
-        Some("drafting") => "drafting".to_owned(),
-        Some("ready") => "ready".to_owned(),
-        Some("published") => "published".to_owned(),
-        _ => "ideas".to_owned(),
-    };
     sqlx::query(
         "UPDATE tasks SET title=$3, notes=$4, due_date=$5, project_id=$6, section_id=$7,
-            priority=$8, labels=$9, board_status=$10, updated_at=now()
+            priority=$8, labels=$9, is_focus=$10, updated_at=now()
          WHERE id=$1 AND user_id=$2",
     )
     .bind(id)
@@ -288,7 +316,7 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     .bind(section_id)
     .bind(form.priority.unwrap_or(2).clamp(1, 4))
     .bind(&labels)
-    .bind(board_status)
+    .bind(form.is_focus.as_deref() == Some("true"))
     .execute(pool)
     .await?;
     Ok(see_other(flash_url(&redirect, Some("Task updated."), None)))
@@ -462,21 +490,114 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
     })
 }
 
+#[route(GET "/(app)/api/tasks/{task_id}")]
+pub async fn task_json(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let row: Option<TaskEditRow> = sqlx::query_as(
+        "SELECT id, title, notes, priority, due_date, completed, is_focus, labels,
+                project_id, section_id
+         FROM tasks WHERE id=$1 AND user_id=$2",
+    )
+    .bind(task_id(cx)?)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(task) = row else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Task not found." })),
+        ));
+    };
+    let projects: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT id, name, color FROM projects WHERE user_id=$1 AND status='active'
+         ORDER BY sort_order, lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let sections: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+        "SELECT id, project_id, name FROM project_sections
+         WHERE project_id IN (SELECT id FROM projects WHERE user_id=$1)
+         ORDER BY sort_order, lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let projects: Vec<Value> = projects
+        .into_iter()
+        .map(|(id, name, color)| {
+            json!({
+                "id": id,
+                "name": name,
+                "color": color,
+                "sections": sections
+                    .iter()
+                    .filter(|(_, project_id, _)| *project_id == id)
+                    .map(|(section_id, _, section_name)| json!({ "id": section_id, "name": section_name }))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    Ok((
+        StatusCode::OK,
+        Json(json!({
+            "task": {
+                "id": task.id,
+                "title": task.title,
+                "notes": task.notes,
+                "priority": task.priority,
+                "due_date": task.due_date.map(|date| date.format("%Y-%m-%d").to_string()),
+                "completed": task.completed,
+                "is_focus": task.is_focus,
+                "labels": task.labels,
+                "project_id": task.project_id,
+                "section_id": task.section_id,
+            },
+            "projects": projects,
+        })),
+    ))
+}
+
 #[route(POST "/(app)/tasks/{task_id}/move")]
 pub async fn move_task(cx: &Cx, Form(form): Form<MoveTaskForm>) -> Result<SeeOther> {
-    let status = match form.board_status.as_str() {
-        "ideas" | "drafting" | "ready" | "published" => form.board_status.as_str(),
-        _ => "ideas",
-    };
     let id = *task_id(cx).map_err(|_| topcoat::router::error::not_found())?;
     let redirect = safe_return(form.redirect.as_deref(), "/");
-    sqlx::query(
-        "UPDATE tasks SET board_status = $3, updated_at = now() WHERE id = $1 AND user_id = $2",
-    )
-    .bind(id)
-    .bind(current(cx).id)
-    .bind(status)
-    .execute(pool(cx))
-    .await?;
+    let user = current(cx);
+    if let Some(section_id) = parse_uuid(form.section_id.as_deref()) {
+        let project_id: Option<Uuid> =
+            sqlx::query_scalar("SELECT project_id FROM tasks WHERE id=$1 AND user_id=$2")
+                .bind(id)
+                .bind(user.id)
+                .fetch_optional(pool(cx))
+                .await?
+                .flatten();
+        if let Some(project_id) = project_id {
+            sqlx::query(
+                "UPDATE tasks SET section_id=$3, updated_at=now()
+                 WHERE id=$1 AND user_id=$2
+                   AND EXISTS (SELECT 1 FROM project_sections s WHERE s.id=$3 AND s.project_id=$4)",
+            )
+            .bind(id)
+            .bind(user.id)
+            .bind(section_id)
+            .bind(project_id)
+            .execute(pool(cx))
+            .await?;
+        }
+    } else if let Some(status) = form.board_status.as_deref() {
+        let status = match status {
+            "ideas" | "drafting" | "ready" | "published" => status,
+            _ => "ideas",
+        };
+        sqlx::query(
+            "UPDATE tasks SET board_status = $3, updated_at = now() WHERE id = $1 AND user_id = $2",
+        )
+        .bind(id)
+        .bind(user.id)
+        .bind(status)
+        .execute(pool(cx))
+        .await?;
+    }
     Ok(see_other(redirect))
 }

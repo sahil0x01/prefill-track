@@ -16,7 +16,11 @@ use crate::{
     models::InboxItem,
     services::notes::create_note,
     state::pool,
-    views::common::{flash_url, fmt_day_year, relative_time, truncate_chars},
+    views::{
+        common::{flash_url, fmt_day_year, relative_time, truncate_chars},
+        widgets::{TaskDisplay, task_row},
+    },
+    web::tasks::TASK_SELECT,
 };
 
 path_param!(item_id: Uuid else not_found);
@@ -75,6 +79,13 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
     .bind(user.id)
     .fetch_all(pool)
     .await?;
+    let unfiled_tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
+        "{TASK_SELECT} WHERE t.user_id=$1 AND t.project_id IS NULL AND NOT t.completed
+         ORDER BY t.is_focus DESC, t.priority, t.created_at"
+    ))
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
     let projects: Vec<(Uuid, String, String)> = sqlx::query_as(
         "SELECT id, name, color FROM projects WHERE user_id = $1 AND status = 'active'
          ORDER BY sort_order, lower(name)",
@@ -90,6 +101,7 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
     .bind(user.id)
     .fetch_one(pool)
     .await?;
+    let waiting_total = open.len() + unfiled_tasks.len();
 
     Ok(view! {
         <div class="pf-content-grid">
@@ -100,9 +112,9 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                         <h1 class="pf-page-title display">"Inbox Triage"</h1>
                         <p class="pf-page-sub">
                             (format!(
-                                "{} captured item{} waiting. Turn each one into a task, note or idea, or let it go.",
-                                open.len(),
-                                if open.len() == 1 { "" } else { "s" }
+                                "{} item{} waiting. Unfiled tasks stay here until you give them a project.",
+                                waiting_total,
+                                if waiting_total == 1 { "" } else { "s" }
                             ))
                         </p>
                     </div>
@@ -119,6 +131,21 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                     <input name="note" placeholder="note (optional)" aria-label="Note" maxlength="4000" style="max-width:220px">
                     <button type="submit">"Capture"</button>
                 </form>
+
+                if !unfiled_tasks.is_empty() {
+                    <section class="pf-section" style="margin-top:0">
+                        <div class="pf-section-head">
+                            <div class="pf-section-title">"Unfiled tasks" <span class="muted">(format!("{} in inbox", unfiled_tasks.len()))</span></div>
+                            <span class="tiny muted">"quick-added · no project yet"</span>
+                        </div>
+                        <div class="pf-card flush">
+                            for task in &unfiled_tasks {
+                                task_row(task: task.clone(), redirect: "/inbox", show_project: false)
+                            }
+                        </div>
+                        <p class="hint" style="margin-top:6px">"Click a task title to edit it, or right-click for project, focus, complete and delete actions."</p>
+                    </section>
+                }
 
                 <section class="pf-section" style="margin-top:0">
                     <div class="pf-section-head">
@@ -142,7 +169,7 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                     } else {
                         <div class="pf-card flush">
                             for item in &open {
-                                <div class="pf-card-row" data-inbox-row=(item.id.to_string()) style="display:flex;gap:12px;align-items:flex-start">
+                                <div class="pf-card-row" data-inbox-row=(item.id.to_string()) data-context="inbox" data-inbox-id=(item.id.to_string()) data-inbox-title=(item.title.clone()) style="display:flex;gap:12px;align-items:flex-start">
                                     <div class="stack grow" style="gap:4px;min-width:0">
                                         <form method="post" action=(format!("/inbox/{}/update", item.id)) class="row" style="gap:6px">
                                             <input class="pf-input" name="title" value=(item.title.as_str()) aria-label="Inbox title" maxlength="500" style="border-color:transparent;background:transparent">

@@ -73,6 +73,13 @@ pub struct FolderForm {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct FolderUpdateForm {
+    pub name: String,
+    pub parent_id: Option<String>,
+    pub redirect: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct EmptyForm {}
 
 #[derive(Debug, Deserialize)]
@@ -86,6 +93,7 @@ pub struct FolderRow {
     pub id: Uuid,
     pub name: String,
     pub depth: i32,
+    pub parent_id: Option<Uuid>,
 }
 
 fn folder_rows(folders: &[Folder]) -> Vec<FolderRow> {
@@ -100,6 +108,7 @@ fn folder_rows(folders: &[Folder]) -> Vec<FolderRow> {
                 id: folder.id,
                 name: folder.name.clone(),
                 depth,
+                parent_id: folder.parent_id,
             });
             walk(folders, Some(folder.id), depth + 1, rows);
         }
@@ -316,7 +325,16 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                 } else {
                     <div class="pf-grid-auto">
                         for entry in &filtered {
-                            <a class="pf-card interactive stack" href=(format!("/notes/{}", entry.id)) style="gap:6px">
+                            <a
+                                class="pf-card interactive stack"
+                                href=(format!("/notes/{}", entry.id))
+                                style="gap:6px"
+                                data-context="note"
+                                data-note-id=(entry.id.to_string())
+                                data-note-title=(entry.title.clone())
+                                data-note-pinned=(if entry.is_pinned { "true" } else { "false" })
+                                data-note-folder=(entry.folder_id.map(|id| id.to_string()).unwrap_or_default())
+                            >
                                 <div class="row between" style="align-items:flex-start">
                                     <span class="row" style="gap:6px;min-width:0">
                                         <span class="icon icon-sm muted">(kind_icon(&entry.kind))</span>
@@ -342,6 +360,52 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                         }
                     </div>
                 }
+
+                <details class="pf-section">
+                    <summary class="pf-section-title" style="cursor:pointer">"Folders" <span class="muted">(format!("{} total", rows.len()))</span></summary>
+                    <div class="pf-card" style="margin-top:8px">
+                        <div class="pf-card-head">
+                            <span class="pf-card-title">"Folder tree"</span>
+                            <form method="post" action="/folders" class="pf-inline-form" style="gap:4px">
+                                <input type="hidden" name="redirect" value="/notes">
+                                <input class="pf-input" name="name" placeholder="New folder" aria-label="New folder name" maxlength="100" required="true" style="width:150px">
+                                <select class="pf-select" name="parent_id" aria-label="Parent folder" style="width:auto">
+                                    <option value="">"No parent"</option>
+                                    for row in &rows {
+                                        <option value=(row.id.to_string())>(format!("{}{}", "  ".repeat(row.depth as usize), row.name))</option>
+                                    }
+                                </select>
+                                <button class="pf-btn sm" type="submit">"Create"</button>
+                            </form>
+                        </div>
+                        if rows.is_empty() {
+                            <p class="small muted" style="margin:0">"No folders yet. Create one above to group notes."</p>
+                        } else {
+                            <div class="stack" style="gap:5px">
+                                for row in &rows {
+                                    <div class="row between" style=(format!("padding-left:{}px", row.depth * 12)) data-context="folder" data-folder-id=(row.id.to_string()) data-folder-name=(row.name.clone()) data-folder-parent=(row.parent_id.map(|id| id.to_string()).unwrap_or_default())>
+                                        <form method="post" action=(format!("/folders/{}/update", row.id)) class="row grow" style="gap:4px">
+                                            <input type="hidden" name="redirect" value="/notes">
+                                            <input class="pf-input" name="name" value=(row.name.as_str()) aria-label="Folder name" maxlength="100" style="max-width:200px;min-height:26px">
+                                            <select class="pf-select" name="parent_id" aria-label="Parent folder" style="width:auto;min-height:26px">
+                                                <option value="">"No parent"</option>
+                                                for parent in &rows {
+                                                    if parent.id != row.id {
+                                                        <option value=(parent.id.to_string()) if row.parent_id == Some(parent.id) { selected="true" }>(parent.name.as_str())</option>
+                                                    }
+                                                }
+                                            </select>
+                                            <button class="pf-btn ghost sm" type="submit">"Save"</button>
+                                        </form>
+                                        <form method="post" action=(format!("/folders/{}/delete", row.id)) data-confirm=(format!("Delete the folder “{}”? Its notes stay in the vault without a folder.", row.name)) data-confirm-label="Delete folder">
+                                            <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete folder"><span class="icon icon-xs">"delete"</span></button>
+                                        </form>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </details>
             </div>
 
             <aside class="pf-context" aria-label="Vault context">
@@ -351,7 +415,7 @@ pub async fn notes(cx: &Cx) -> Result<impl View> {
                     <div class="pf-card compact stack" style="gap:2px">
                         <a class="row between small" href="/notes"><span class="row" style="gap:6px"><span class="icon icon-sm muted">"folder_open"</span>"All notes"</span><span class="muted">(all_notes.len())</span></a>
                         for row in &rows {
-                            <a class=(if selected_folder == Some(row.id) { "row between small active" } else { "row between small" }) href=(format!("/notes?folder={}", row.id))>
+                            <a class=(if selected_folder == Some(row.id) { "row between small active" } else { "row between small" }) href=(format!("/notes?folder={}", row.id)) data-context="folder" data-folder-id=(row.id.to_string()) data-folder-name=(row.name.clone()) data-folder-parent=(row.parent_id.map(|id| id.to_string()).unwrap_or_default())>
                                 <span class="truncate" style=(format!("padding-left:{}px", row.depth * 10))>(row.name.as_str())</span>
                                 <span class="muted">(all_notes.iter().filter(|entry| entry.folder_id == Some(row.id)).count())</span>
                             </a>
@@ -755,7 +819,7 @@ pub async fn note_detail(cx: &Cx) -> Result<impl View> {
                     </div>
                 </div>
                 <div class="pf-context-section" style="margin-top:auto">
-                    <form method="post" action=(format!("/notes/{}/delete", record.id))>
+                    <form method="post" action=(format!("/notes/{}/delete", record.id)) data-confirm=(format!("Delete “{}”?", record.title)) data-confirm-label="Delete note">
                         <button class="pf-btn danger sm wide" type="submit">"Delete note"</button>
                     </form>
                 </div>
@@ -878,6 +942,15 @@ pub async fn title_api(
 #[route(POST "/(app)/notes/{note_id}/meta")]
 pub async fn save_meta(cx: &Cx, Form(form): Form<NoteMetaForm>) -> Result<SeeOther> {
     let properties = parse_properties(form.properties.as_deref().unwrap_or(""));
+    let folder_id = if let Some(folder_id) = parse_uuid(form.folder_id.as_deref()) {
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM folders WHERE id=$1 AND user_id=$2")
+            .bind(folder_id)
+            .bind(current(cx).id)
+            .fetch_optional(pool(cx))
+            .await?
+    } else {
+        None
+    };
     let result = sqlx::query(
         "UPDATE notes SET tags=$3, aliases=$4, status=$5, folder_id=$6, source_url=$7,
             is_pinned=$8, properties=$9, updated_at=now()
@@ -893,7 +966,7 @@ pub async fn save_meta(cx: &Cx, Form(form): Form<NoteMetaForm>) -> Result<SeeOth
         Some("archived") => "archived",
         _ => "note",
     })
-    .bind(parse_uuid(form.folder_id.as_deref()))
+    .bind(folder_id)
     .bind(
         form.source_url
             .as_deref()
@@ -1038,12 +1111,22 @@ pub async fn delete(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<SeeOther> {
 pub async fn create_folder(cx: &Cx, Form(form): Form<FolderForm>) -> Result<SeeOther> {
     let name = form.name.trim();
     if !name.is_empty() {
+        let user_id = current(cx).id;
+        let parent_id = if let Some(parent_id) = parse_uuid(form.parent_id.as_deref()) {
+            sqlx::query_scalar::<_, Uuid>("SELECT id FROM folders WHERE id=$1 AND user_id=$2")
+                .bind(parent_id)
+                .bind(user_id)
+                .fetch_optional(pool(cx))
+                .await?
+        } else {
+            None
+        };
         let _ = sqlx::query(
             "INSERT INTO folders (user_id, parent_id, name) VALUES ($1,$2,$3)
              ON CONFLICT DO NOTHING",
         )
-        .bind(current(cx).id)
-        .bind(parse_uuid(form.parent_id.as_deref()))
+        .bind(user_id)
+        .bind(parent_id)
         .bind(name.chars().take(100).collect::<String>())
         .execute(pool(cx))
         .await;
@@ -1053,6 +1136,59 @@ pub async fn create_folder(cx: &Cx, Form(form): Form<FolderForm>) -> Result<SeeO
         Some("Folder created"),
         None,
     )))
+}
+
+#[route(POST "/(app)/folders/{folder_id}/update")]
+pub async fn update_folder(cx: &Cx, Form(form): Form<FolderUpdateForm>) -> Result<SeeOther> {
+    let name = form.name.trim();
+    if !name.is_empty() {
+        sqlx::query(
+            "WITH RECURSIVE tree AS (
+                 SELECT id FROM folders WHERE id=$1 AND user_id=$2
+                 UNION ALL
+                 SELECT f.id FROM folders f JOIN tree t ON f.parent_id=t.id WHERE f.user_id=$2
+             )
+             UPDATE folders SET name=$3, parent_id=$4
+             WHERE id=$1 AND user_id=$2
+               AND ($4 IS NULL OR (
+                   EXISTS (SELECT 1 FROM folders parent WHERE parent.id=$4 AND parent.user_id=$2)
+                   AND $4 NOT IN (SELECT id FROM tree)
+               ))",
+        )
+        .bind(folder_id(cx)?)
+        .bind(current(cx).id)
+        .bind(name.chars().take(100).collect::<String>())
+        .bind(parse_uuid(form.parent_id.as_deref()))
+        .execute(pool(cx))
+        .await?;
+    }
+    Ok(see_other(flash_url(
+        &crate::web::quick_add::safe_return(form.redirect.as_deref(), "/notes"),
+        Some("Folder saved"),
+        None,
+    )))
+}
+
+#[route(POST "/(app)/notes/{note_id}/pin")]
+pub async fn toggle_pin(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<SeeOther> {
+    let pinned: Option<(String, bool)> = sqlx::query_as(
+        "UPDATE notes SET is_pinned=NOT is_pinned, updated_at=now()
+         WHERE id=$1 AND user_id=$2 RETURNING title, is_pinned",
+    )
+    .bind(note_id(cx)?)
+    .bind(current(cx).id)
+    .fetch_optional(pool(cx))
+    .await?;
+    let message = pinned
+        .map(|(_, pinned)| {
+            if pinned {
+                "Note pinned".to_owned()
+            } else {
+                "Note unpinned".to_owned()
+            }
+        })
+        .unwrap_or_else(|| "Note not found.".to_owned());
+    Ok(see_other(flash_url("/notes", Some(&message), None)))
 }
 
 #[route(POST "/(app)/folders/{folder_id}/delete")]

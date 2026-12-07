@@ -37,6 +37,16 @@ pub async fn create_note(
     daily_date: Option<NaiveDate>,
 ) -> Result<Note, NoteError> {
     let title = clean_title(title);
+    let folder_id = if let Some(folder_id) = folder_id {
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM folders WHERE id=$1 AND user_id=$2")
+            .bind(folder_id)
+            .bind(user_id)
+            .fetch_optional(pool)
+            .await
+            .map_err(NoteError::Database)?
+    } else {
+        None
+    };
     let kind = match kind {
         "board" | "template" | "daily" => kind,
         _ => "note",

@@ -55,7 +55,8 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
     let (inbox_count, open_tasks, completed_week, pages_week, notes_week): (i64, i64, i64, i64, i64) =
         sqlx::query_as(
             "SELECT
-               (SELECT count(*) FROM inbox_items WHERE user_id=$1 AND status='open'),
+               (SELECT count(*) FROM inbox_items WHERE user_id=$1 AND status='open')
+                 + (SELECT count(*) FROM tasks WHERE user_id=$1 AND project_id IS NULL AND NOT completed),
                (SELECT count(*) FROM tasks WHERE user_id=$1 AND NOT completed),
                (SELECT count(*) FROM tasks WHERE user_id=$1 AND completed AND completed_at >= $2),
                (SELECT COALESCE(sum(delta),0)::bigint FROM book_progress WHERE user_id=$1 AND logged_on >= $2),
@@ -225,6 +226,9 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
                                 <form class="pf-create-row" method="post" action="/tasks">
                                     <input type="hidden" name="redirect" value="/">
                                     <input type="hidden" name="due_date" value=(today.format("%Y-%m-%d").to_string())>
+                                    if focus_count < 3 {
+                                        <input type="hidden" name="is_focus" value="true">
+                                    }
                                     <input name="title" placeholder="Add another task…" aria-label="Add another task" required="true" maxlength="500">
                                     <button type="submit">"Add"</button>
                                 </form>

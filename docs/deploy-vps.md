@@ -89,6 +89,18 @@ docker compose -f docker-compose.prod.yml up -d --build
 curl -fsS https://track.prefill.here/health
 ```
 
+The production service is `track-app`; its container is
+`prefill-track-prod-track-app-1`. Follow logs with:
+
+```bash
+docker compose -f docker-compose.prod.yml logs -f track-app
+```
+
+Do not rename the service to `app` or add an `app` network alias. The dev
+`docker-compose.yml` may keep using `app` because it runs on an isolated
+network. Test track at <https://track.prefill.here>, never at
+`code.prefill.here`.
+
 Migrations run automatically when the app boots. Take a database backup before
 pulling a release that changes the schema:
 

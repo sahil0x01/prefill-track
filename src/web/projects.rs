@@ -25,6 +25,7 @@ use crate::{
 
 path_param!(project_id: Uuid else not_found);
 path_param!(section_id: Uuid else not_found);
+path_param!(area_id: Uuid else not_found);
 
 #[derive(Debug, Deserialize)]
 pub struct ProjectForm {
@@ -59,8 +60,47 @@ pub struct SectionForm {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct SectionUpdateForm {
+    pub name: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AreaUpdateForm {
+    pub name: String,
+    pub color: Option<String>,
+    pub redirect: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StatusForm {
+    pub status: String,
+    pub redirect: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct DeleteForm {
     pub redirect: Option<String>,
+}
+
+const DEFAULT_SECTIONS: [(&str, i32); 4] = [
+    ("Ideas", 0),
+    ("Drafting", 1),
+    ("Ready", 2),
+    ("Published", 3),
+];
+
+async fn create_default_sections(pool: &sqlx::PgPool, project_id: Uuid) -> Result<(), sqlx::Error> {
+    for (name, sort_order) in DEFAULT_SECTIONS {
+        sqlx::query(
+            "INSERT INTO project_sections (project_id, name, sort_order) VALUES ($1, $2, $3)",
+        )
+        .bind(project_id)
+        .bind(name)
+        .bind(sort_order)
+        .execute(pool)
+        .await?;
+    }
+    Ok(())
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -87,6 +127,22 @@ fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
     value
         .filter(|value| !value.trim().is_empty())
         .and_then(|value| Uuid::parse_str(value.trim()).ok())
+}
+
+async fn valid_area(
+    pool: &sqlx::PgPool,
+    user_id: Uuid,
+    value: Option<&str>,
+) -> Result<Option<Uuid>, sqlx::Error> {
+    if let Some(area_id) = parse_uuid(value) {
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM areas WHERE id=$1 AND user_id=$2")
+            .bind(area_id)
+            .bind(user_id)
+            .fetch_optional(pool)
+            .await
+    } else {
+        Ok(None)
+    }
 }
 
 fn allowed_color(value: Option<&str>) -> String {
@@ -196,7 +252,15 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
                     } else {
                         <div class="pf-grid-auto">
                             for card in cards.iter().filter(|c| c.status == "active") {
-                                <a href=(format!("/projects/{}", card.id)) class="pf-card interactive stack" style="gap:8px">
+                                <a
+                                    href=(format!("/projects/{}", card.id))
+                                    class="pf-card interactive stack"
+                                    style="gap:8px"
+                                    data-context="project"
+                                    data-project-id=(card.id.to_string())
+                                    data-project-name=(card.name.clone())
+                                    data-project-status=(card.status.clone())
+                                >
                                     <div class="row between">
                                         <span class="row" style="gap:6px"><span class=(format!("pf-dot {}", card.color))></span><strong class="truncate">(card.name.as_str())</strong></span>
                                         <span class="pf-badge">(if card.default_view == "board" { "board" } else { "list" })</span>
@@ -225,7 +289,7 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
                         <div class="pf-section-head"><div class="pf-section-title">"Archived projects"</div></div>
                         <div class="pf-card flush">
                             for card in cards.iter().filter(|c| c.status != "active") {
-                                <div class="pf-list-row">
+                                <div class="pf-list-row" data-context="project" data-project-id=(card.id.to_string()) data-project-name=(card.name.clone()) data-project-status=(card.status.clone())>
                                     <span class=(format!("pf-dot {}", card.color))></span>
                                     <a class="grow truncate" href=(format!("/projects/{}", card.id))>(card.name.as_str())</a>
                                     <span class="pf-badge">(card.status.as_str())</span>
@@ -249,11 +313,12 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
                             } else {
                                 <div class="pf-list">
                                     for area in &areas {
-                                        <div class="pf-list-row">
+                                        <div class="pf-list-row" data-context="area" data-area-id=(area.id.to_string()) data-area-name=(area.name.clone()) data-area-color=(area.color.clone())>
                                             <span class=(format!("pf-dot {}", area.color))></span>
                                             <span class="grow">(area.name.as_str())</span>
                                             <span class="tiny muted">(format!("{} projects", cards.iter().filter(|c| c.area_id == Some(area.id)).count()))</span>
-                                            <form method="post" action=(format!("/areas/{}/delete", area.id))>
+                                            <button class="pf-btn ghost icon-only sm" type="button" data-context-trigger="true" aria-label="Area actions" title="Area actions"><span class="icon icon-xs">"more_horiz"</span></button>
+                                            <form method="post" action=(format!("/areas/{}/delete", area.id)) data-confirm=(format!("Delete the area “{}”? Projects stay, but lose this grouping.", area.name)) data-confirm-label="Delete area">
                                                 <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete area" title="Delete area"><span class="icon icon-xs">"close"</span></button>
                                             </form>
                                         </div>
@@ -336,12 +401,13 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     } else {
         "list"
     };
+    let area_id = valid_area(pool, user.id, form.area_id.as_deref()).await?;
     let created_id: Uuid = sqlx::query_scalar(
         "INSERT INTO projects (user_id, area_id, name, description, default_view, color)
          VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     )
     .bind(user.id)
-    .bind(parse_uuid(form.area_id.as_deref()))
+    .bind(area_id)
     .bind(name.chars().take(160).collect::<String>())
     .bind(
         form.description
@@ -354,6 +420,9 @@ pub async fn create_project(cx: &Cx, Form(form): Form<ProjectForm>) -> Result<Se
     .bind(allowed_color(form.color.as_deref()))
     .fetch_one(pool)
     .await?;
+    if let Err(error) = create_default_sections(pool, created_id).await {
+        tracing::warn!("could not create default project sections: {error}");
+    }
     log_activity(
         pool,
         user.id,
@@ -380,6 +449,7 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
     } else {
         "list"
     };
+    let area_id = valid_area(pool(cx), current(cx).id, form.area_id.as_deref()).await?;
     let result = sqlx::query(
         "UPDATE projects SET name=$3, description=$4, area_id=$5, status=$6, default_view=$7,
             color=$8, updated_at=now() WHERE id=$1 AND user_id=$2",
@@ -394,7 +464,7 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
             .take(1000)
             .collect::<String>(),
     )
-    .bind(parse_uuid(form.area_id.as_deref()))
+    .bind(area_id)
     .bind(status)
     .bind(view)
     .bind(allowed_color(form.color.as_deref()))
@@ -410,6 +480,26 @@ pub async fn update_project(cx: &Cx, Form(form): Form<ProjectUpdateForm>) -> Res
     Ok(see_other(flash_url(
         &format!("/projects/{}", project_id(cx)?),
         Some("Project saved"),
+        None,
+    )))
+}
+
+#[route(POST "/(app)/projects/{project_id}/status")]
+pub async fn set_project_status(cx: &Cx, Form(form): Form<StatusForm>) -> Result<SeeOther> {
+    let status = match form.status.as_str() {
+        "paused" => "paused",
+        "completed" => "completed",
+        _ => "active",
+    };
+    sqlx::query("UPDATE projects SET status=$3, updated_at=now() WHERE id=$1 AND user_id=$2")
+        .bind(project_id(cx)?)
+        .bind(current(cx).id)
+        .bind(status)
+        .execute(pool(cx))
+        .await?;
+    Ok(see_other(flash_url(
+        &safe_return(form.redirect.as_deref(), "/projects"),
+        Some("Project status updated"),
         None,
     )))
 }
@@ -449,18 +539,75 @@ pub async fn create_section(cx: &Cx, Form(form): Form<SectionForm>) -> Result<Se
     )))
 }
 
+#[route(POST "/(app)/projects/{project_id}/sections/{section_id}/update")]
+pub async fn update_section(cx: &Cx, Form(form): Form<SectionUpdateForm>) -> Result<SeeOther> {
+    let name = form.name.trim();
+    if !name.is_empty() {
+        sqlx::query(
+            "UPDATE project_sections s SET name=$3 FROM projects p
+             WHERE s.id=$2 AND s.project_id=p.id AND p.id=$1 AND p.user_id=$4",
+        )
+        .bind(project_id(cx)?)
+        .bind(section_id(cx)?)
+        .bind(name.chars().take(100).collect::<String>())
+        .bind(current(cx).id)
+        .execute(pool(cx))
+        .await?;
+    }
+    Ok(see_other(flash_url(
+        &format!("/projects/{}?view=board", project_id(cx)?),
+        Some("Column renamed"),
+        None,
+    )))
+}
+
 #[route(POST "/(app)/projects/{project_id}/sections/{section_id}/delete")]
 pub async fn delete_section(cx: &Cx) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let project_id = project_id(cx)?;
+    let section_id = section_id(cx)?;
+    // Move cards to the next column (or the first remaining one) before
+    // removing a column so no task is lost from the board.
+    let replacement: Option<Uuid> = sqlx::query_scalar(
+        "SELECT s.id FROM project_sections s
+         JOIN projects p ON p.id=s.project_id
+         WHERE s.project_id=$1 AND s.id<>$2 AND p.user_id=$3
+         ORDER BY s.sort_order, lower(s.name) LIMIT 1",
+    )
+    .bind(project_id)
+    .bind(section_id)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    if let Some(replacement) = replacement {
+        sqlx::query("UPDATE tasks SET section_id=$3 WHERE section_id=$1 AND user_id=$2")
+            .bind(section_id)
+            .bind(user.id)
+            .bind(replacement)
+            .execute(pool)
+            .await?;
+    } else {
+        return Ok(see_other(flash_url(
+            &format!("/projects/{}?view=board", project_id),
+            None,
+            Some("A board needs at least one column."),
+        )));
+    }
     sqlx::query(
         "DELETE FROM project_sections s USING projects p
          WHERE s.id = $2 AND s.project_id = p.id AND p.id = $1 AND p.user_id = $3",
     )
-    .bind(project_id(cx)?)
-    .bind(section_id(cx)?)
-    .bind(current(cx).id)
-    .execute(pool(cx))
+    .bind(project_id)
+    .bind(section_id)
+    .bind(user.id)
+    .execute(pool)
     .await?;
-    Ok(see_other(format!("/projects/{}", project_id(cx)?)))
+    Ok(see_other(flash_url(
+        &format!("/projects/{}?view=board", project_id),
+        Some("Column removed"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/areas")]
@@ -481,6 +628,25 @@ pub async fn create_area(cx: &Cx, Form(form): Form<AreaForm>) -> Result<SeeOther
     )))
 }
 
+#[route(POST "/(app)/areas/{area_id}/update")]
+pub async fn update_area(cx: &Cx, Form(form): Form<AreaUpdateForm>) -> Result<SeeOther> {
+    let name = form.name.trim();
+    if !name.is_empty() {
+        sqlx::query("UPDATE areas SET name=$3, color=$4 WHERE id=$1 AND user_id=$2")
+            .bind(area_id(cx)?)
+            .bind(current(cx).id)
+            .bind(name.chars().take(80).collect::<String>())
+            .bind(allowed_color(form.color.as_deref()))
+            .execute(pool(cx))
+            .await?;
+    }
+    Ok(see_other(flash_url(
+        &safe_return(form.redirect.as_deref(), "/projects"),
+        Some("Area saved"),
+        None,
+    )))
+}
+
 #[route(POST "/(app)/areas/{area_id}/delete")]
 pub async fn delete_area(cx: &Cx) -> Result<SeeOther> {
     sqlx::query("DELETE FROM areas WHERE id = $1 AND user_id = $2")
@@ -490,8 +656,6 @@ pub async fn delete_area(cx: &Cx) -> Result<SeeOther> {
         .await?;
     Ok(see_other("/projects"))
 }
-
-path_param!(area_id: Uuid else not_found);
 
 #[page("/(app)/projects/{project_id}")]
 pub async fn project(cx: &Cx) -> Result<impl View> {
@@ -565,7 +729,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                 <div class="pf-grid-4" style="margin-bottom:16px">
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(open_tasks.len())</span><span class="label">"Open"</span></div></div>
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(done_tasks.len())</span><span class="label">"Done"</span></div></div>
-                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(sections.len())</span><span class="label">"Sections"</span></div></div>
+                    <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(sections.len())</span><span class="label">"Columns"</span></div></div>
                     <div class="pf-card compact"><div class="pf-meta-stat"><span class="value">(format!("{percent}%"))</span><span class="label">"Complete"</span></div></div>
                 </div>
 
@@ -580,6 +744,13 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             <input type="hidden" name="project_id" value=(record.id.to_string())>
                             <input type="hidden" name="redirect" value=(format!("/projects/{}", record.id))>
                             <input name="title" placeholder="Add a task to this project…" aria-label="Task title" required="true" maxlength="500">
+                            if !sections.is_empty() {
+                                <select name="section_id" class="pf-select" aria-label="Column" style="width:auto;min-height:28px">
+                                    for section in &sections {
+                                        <option value=(section.id.to_string())>(section.name.as_str())</option>
+                                    }
+                                </select>
+                            }
                             <select name="priority" class="pf-select" aria-label="Priority" style="width:auto;min-height:28px">
                                 <option value="2">"P2"</option>
                                 <option value="1">"P1"</option>
@@ -593,56 +764,93 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                 </div>
 
                 if board {
-                    <div class="pf-grid-4" style="align-items:start">
-                        for (status, label) in [("ideas", "Ideas"), ("drafting", "Drafting"), ("ready", "Ready"), ("published", "Published")] {
-                            <div class="pf-card flush" style="min-height:140px">
-                                <div class="pf-card-row row between">
-                                    <span class="pf-card-label">(label)</span>
-                                    <span class="tiny muted">(open_tasks.iter().filter(|t| t.board_status == status).count())</span>
-                                </div>
-                                <div class="stack" style="gap:0">
-                                    for task in open_tasks.iter().filter(|t| t.board_status == status) {
-                                        <div class="pf-card-row stack" style="gap:6px">
-                                            <div class="row between" style="align-items:flex-start">
-                                                <span class="task-title">(task.title.as_str())</span>
-                                                <span class=(format!("pf-priority p{}", task.priority))>(format!("P{}", task.priority))</span>
-                                            </div>
-                                            <div class="pf-task-meta">
-                                                if let Some(due) = task.due_date {
-                                                    <span>(fmt_day(due))</span>
-                                                }
-                                                if let Some(note_id) = task.note_id {
-                                                    <a href=(format!("/notes/{note_id}"))>"note"</a>
-                                                }
-                                            </div>
-                                            <div class="row" style="gap:2px">
-                                                for (move_status, _) in [("ideas", ""), ("drafting", ""), ("ready", ""), ("published", "")] {
-                                                    if move_status != status {
-                                                        <form method="post" action=(format!("/tasks/{}/move", task.id))>
-                                                            <input type="hidden" name="board_status" value=(move_status)>
-                                                            <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
-                                                            <button class="pf-btn ghost sm" type="submit" title=(format!("Move to {}", move_status)) aria-label=(format!("Move to {}", move_status))>
-                                                                <span class="icon icon-xs">(if move_status == "published" { "last_page" } else { "arrow_forward" })</span>
-                                                            </button>
-                                                        </form>
-                                                    }
-                                                }
-                                            </div>
+                    if sections.is_empty() {
+                        <div class="pf-empty page">
+                            <span class="icon icon-lg muted">"view_kanban"</span>
+                            <div class="pf-empty-title">"No board columns yet"</div>
+                            <p class="pf-empty-copy">"Create the first column, then drag cards between columns. Columns are yours: rename, add or remove them at any time."</p>
+                            <form method="post" action=(format!("/projects/{}/sections", record.id)) class="pf-inline-form">
+                                <input class="pf-input" name="name" placeholder="Column name" aria-label="Column name" maxlength="100" required="true" style="width:180px">
+                                <button class="pf-btn primary" type="submit">"Add column"</button>
+                            </form>
+                        </div>
+                    } else {
+                        <div class="pf-board-columns">
+                            for section in &sections {
+                                <div
+                                    class="pf-board-column"
+                                    data-board-column=(section.id.to_string())
+                                    data-context="column"
+                                    data-section-id=(section.id.to_string())
+                                    data-section-name=(section.name.clone())
+                                    data-project-id=(record.id.to_string())
+                                >
+                                    <div class="pf-board-column-head">
+                                        <div class="stack" style="gap:0;min-width:0">
+                                            <span class="pf-card-label truncate">(section.name.as_str())</span>
+                                            <span class="tiny muted">(format!("{} card{}", open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count(), if open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count() == 1 { "" } else { "s" }))</span>
                                         </div>
-                                    }
+                                        <button class="pf-btn ghost icon-only sm" type="button" data-context-trigger="true" title="Column actions" aria-label="Column actions">
+                                            <span class="icon icon-sm">"more_horiz"</span>
+                                        </button>
+                                    </div>
+                                    <div class="pf-board-column-list" data-board-drop=(section.id.to_string())>
+                                        for task in open_tasks.iter().filter(|t| t.section_id == Some(section.id)) {
+                                            <div
+                                                class="pf-board-card"
+                                                draggable="true"
+                                                data-board-card=(task.id.to_string())
+                                                data-context="task"
+                                                data-task-id=(task.id.to_string())
+                                                data-task-title=(task.title.clone())
+                                                data-task-completed="false"
+                                                data-task-focus=(if task.is_focus { "true" } else { "false" })
+                                                data-task-project=(record.id.to_string())
+                                                data-task-redirect=(format!("/projects/{}?view=board", record.id))
+                                            >
+                                                <div class="row between" style="align-items:flex-start;gap:6px">
+                                                    <button class="task-title task-open" type="button" data-edit-task=(task.id.to_string())>(task.title.as_str())</button>
+                                                    <span class=(format!("pf-priority p{}", task.priority))>(format!("P{}", task.priority))</span>
+                                                </div>
+                                                <div class="pf-task-meta">
+                                                    if let Some(due) = task.due_date {
+                                                        <span>(fmt_day(due))</span>
+                                                    }
+                                                    if task.is_focus {
+                                                        <span class="pf-badge accent">"focus"</span>
+                                                    }
+                                                    for label in task.labels.iter().take(2) {
+                                                        <span class="pf-tag">(label.as_str())</span>
+                                                    }
+                                                    if let Some(note_id) = task.note_id {
+                                                        <a href=(format!("/notes/{note_id}"))>"note"</a>
+                                                    }
+                                                </div>
+                                            </div>
+                                        }
+                                        if open_tasks.iter().all(|t| t.section_id != Some(section.id)) {
+                                            <div class="pf-board-column-empty">"Drop a card here"</div>
+                                        }
+                                    </div>
+                                    <form method="post" action="/tasks" class="pf-board-add-card">
+                                        <input type="hidden" name="project_id" value=(record.id.to_string())>
+                                        <input type="hidden" name="section_id" value=(section.id.to_string())>
+                                        <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
+                                        <input type="hidden" name="priority" value="2">
+                                        <input class="pf-input" name="title" placeholder="Add a card…" aria-label="Add task" required="true" maxlength="500">
+                                        <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Add task"><span class="icon icon-sm">"add"</span></button>
+                                    </form>
                                 </div>
-                                <form method="post" action="/tasks" class="pf-card-row row" style="gap:4px">
-                                    <input type="hidden" name="project_id" value=(record.id.to_string())>
-                                    <input type="hidden" name="redirect" value=(format!("/projects/{}?view=board", record.id))>
-                                    <input type="hidden" name="priority" value="2">
-                                    <input class="pf-input" name="title" placeholder="Add…" aria-label="Add task" required="true" style="min-height:24px;font-size:10px">
-                                    <button class="pf-btn sm" type="submit" aria-label="Add task">"+"</button>
+                            }
+                            <div class="pf-board-column pf-board-add-column">
+                                <div class="pf-board-column-head"><span class="pf-card-label">"New column"</span></div>
+                                <form method="post" action=(format!("/projects/{}/sections", record.id)) class="stack" style="gap:6px">
+                                    <input class="pf-input" name="name" placeholder="Column name" aria-label="New column name" maxlength="100" required="true">
+                                    <button class="pf-btn sm" type="submit"><span class="icon icon-sm">"add"</span>"Add column"</button>
                                 </form>
                             </div>
-                        }
-                    </div>
-                    if done_tasks.is_empty() {
-                        <p class="hint" style="margin-top:10px">"Move cards between columns with the arrow buttons. Completed tasks stay in the list view."</p>
+                        </div>
+                        <p class="hint" style="margin-top:10px">"Drag cards between columns, or click a card to edit it. Right-click a column to rename or remove it."</p>
                     }
                 } else {
                     <section class="pf-section" style="margin-top:0">
@@ -650,47 +858,61 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             <div class="pf-section-title">"Open tasks" <span class="muted">(open_tasks.len())</span></div>
                             <span class="tiny muted">(format!("today {}", fmt_day(today)))</span>
                         </div>
-                        <div class="pf-card flush">
-                            if open_tasks.is_empty() {
+                        if open_tasks.is_empty() {
+                            <div class="pf-card">
                                 <div class="pf-empty" style="border:0">
                                     <div class="pf-empty-title">"No open tasks"</div>
                                     <p class="pf-empty-copy">"Add the next physical action above, or capture a few things and triage them into this project."</p>
                                 </div>
+                            </div>
+                        } else {
+                            for section in &sections {
+                                let section_tasks: Vec<&TaskDisplay> = open_tasks.iter().filter(|task| task.section_id == Some(section.id)).collect();
+                                <div class="pf-card flush" style="margin-bottom:10px" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-project-id=(record.id.to_string())>
+                                    <div class="pf-card-row row between" style="background:var(--pf-bg-chrome)">
+                                        <span class="row" style="gap:6px"><span class="icon icon-sm muted">"view_kanban"</span><span class="pf-card-label">(section.name.as_str())</span><span class="tiny muted">(section_tasks.len())</span></span>
+                                        <button class="pf-btn ghost icon-only sm" type="button" data-context-trigger="true" title="Column actions" aria-label="Column actions"><span class="icon icon-sm">"more_horiz"</span></button>
+                                    </div>
+                                    if section_tasks.is_empty() {
+                                        <div class="pf-card-row"><span class="small muted">"No tasks in this column."</span></div>
+                                    } else {
+                                        for task in section_tasks {
+                                            task_row(task: task.clone(), redirect: &redirect, show_project: false)
+                                        }
+                                    }
+                                </div>
+                            }
+                        }
+                    </section>
+
+                    <section class="pf-section">
+                        <div class="pf-section-head">
+                            <div class="pf-section-title">"Columns"</div>
+                            <form method="post" action=(format!("/projects/{}/sections", record.id)) class="pf-inline-form">
+                                <input class="pf-input" name="name" placeholder="New column…" aria-label="Column name" maxlength="100" style="width:160px">
+                                <button class="pf-btn sm" type="submit">"Add"</button>
+                            </form>
+                        </div>
+                        <div class="pf-card">
+                            if sections.is_empty() {
+                                <p class="small muted" style="margin:0">"No columns yet. Add one to group the project's tasks."</p>
                             } else {
-                                for task in &open_tasks {
-                                    task_row(task: task.clone(), redirect: &redirect, show_project: false)
-                                }
+                                <div class="stack" style="gap:6px">
+                                    for section in &sections {
+                                        <div class="row between small" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-project-id=(record.id.to_string())>
+                                            <form method="post" action=(format!("/projects/{}/sections/{}/update", record.id, section.id)) class="row grow" style="gap:4px">
+                                                <input class="pf-input" name="name" value=(section.name.as_str()) aria-label="Column name" maxlength="100" style="max-width:220px">
+                                                <button class="pf-btn ghost sm" type="submit">"Rename"</button>
+                                            </form>
+                                            <form method="post" action=(format!("/projects/{}/sections/{}/delete", record.id, section.id)) data-confirm=(format!("Delete the column “{}”? Its cards move to another column.", section.name)) data-confirm-label="Delete column">
+                                                <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete column"><span class="icon icon-xs">"close"</span></button>
+                                            </form>
+                                        </div>
+                                    }
+                                </div>
                             }
                         </div>
                     </section>
-
-                    if true {
-                        <section class="pf-section">
-                            <div class="pf-section-head">
-                                <div class="pf-section-title">"Sections"</div>
-                                <form method="post" action=(format!("/projects/{}/sections", record.id)) class="pf-inline-form">
-                                    <input class="pf-input" name="name" placeholder="New section…" aria-label="Section name" maxlength="100" style="width:160px">
-                                    <button class="pf-btn sm" type="submit">"Add"</button>
-                                </form>
-                            </div>
-                            <div class="pf-card">
-                                if sections.is_empty() {
-                                    <p class="small muted" style="margin:0">"Sections are optional. Use them when a project has phases or areas of its own."</p>
-                                } else {
-                                    <div class="stack" style="gap:4px">
-                                        for section in &sections {
-                                            <div class="row between small">
-                                                <span class="row" style="gap:6px"><span class="icon icon-sm muted">"segment"</span>(section.name.as_str())</span>
-                                                <form method="post" action=(format!("/projects/{}/sections/{}/delete", record.id, section.id))>
-                                                    <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Delete section"><span class="icon icon-xs">"close"</span></button>
-                                                </form>
-                                            </div>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        </section>
-                    }
 
                     if !done_tasks.is_empty() {
                         <details class="pf-section">
@@ -704,7 +926,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     }
                 }
 
-                <section class="pf-section">
+                <section class="pf-section" id="project-settings">
                     <div class="pf-section-head"><div class="pf-section-title">"Project settings"</div></div>
                     <div class="pf-card">
                         <form method="post" action=(format!("/projects/{}/update", record.id)) class="pf-form">
@@ -748,7 +970,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             </div>
                         </form>
                         <div class="pf-divider"></div>
-                        <form method="post" action=(format!("/projects/{}/delete", record.id))>
+                        <form method="post" action=(format!("/projects/{}/delete", record.id)) data-confirm="Delete this project? Its tasks stay in the workspace without a project." data-confirm-label="Delete project">
                             <button class="pf-btn danger sm" type="submit">"Delete project"</button>
                         </form>
                     </div>
@@ -770,13 +992,16 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                     </div>
                 </div>
                 <div class="pf-context-section">
-                    <h3>"Board"</h3>
+                    <h3>"Columns"</h3>
                     <div class="pf-card compact stack" style="gap:4px">
-                        for (status, label) in [("ideas", "Ideas"), ("drafting", "Drafting"), ("ready", "Ready"), ("published", "Published")] {
-                            <div class="row between small">
-                                <span class="row" style="gap:6px"><span class="pf-dot dot-cyan"></span>(label)</span>
-                                <span class="muted">(tasks.iter().filter(|t| !t.completed && t.board_status == status).count())</span>
+                        for section in &sections {
+                            <div class="row between small" data-context="column" data-section-id=(section.id.to_string()) data-section-name=(section.name.clone()) data-project-id=(record.id.to_string())>
+                                <span class="row" style="gap:6px"><span class="pf-dot dot-cyan"></span>(section.name.as_str())</span>
+                                <span class="muted">(open_tasks.iter().filter(|t| t.section_id == Some(section.id)).count())</span>
                             </div>
+                        }
+                        if sections.is_empty() {
+                            <span class="small muted">"No columns yet."</span>
                         }
                     </div>
                 </div>

@@ -29,7 +29,7 @@ pub struct TaskDisplay {
     pub project_color: Option<String>,
     pub labels: Vec<String>,
     pub note_id: Option<Uuid>,
-    pub board_status: String,
+    pub section_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -157,7 +157,16 @@ pub async fn task_row(
     }
     let priority_class = format!("pf-priority p{}", task.priority);
     Ok(view! {
-        <div class=(classes) data-task-id=(task.id.to_string())>
+        <div
+            class=(classes)
+            data-task-id=(task.id.to_string())
+            data-context="task"
+            data-task-title=(task.title.clone())
+            data-task-completed=(if task.completed { "true" } else { "false" })
+            data-task-focus=(if task.is_focus { "true" } else { "false" })
+            data-task-project=(task.project_id.map(|id| id.to_string()).unwrap_or_default())
+            data-task-redirect=(redirect)
+        >
             <form method="post" action=(format!("/tasks/{}/toggle", task.id))>
                 <input type="hidden" name="redirect" value=(redirect)>
                 <button class=(if task.completed { "pf-check done" } else { "pf-check" }) type="submit" aria-label=(if task.completed { "Mark incomplete" } else { "Mark complete" }) title="Toggle complete">
@@ -166,7 +175,7 @@ pub async fn task_row(
             </form>
             <div class="pf-task-body">
                 <div class="row" style="gap:6px;min-width:0">
-                    <span class="task-title truncate">(task.title.as_str())</span>
+                    <button class="task-title task-open truncate" type="button" data-edit-task=(task.id.to_string()) title="Edit task">(task.title.as_str())</button>
                     if task.is_focus && !task.completed {
                         <span class="pf-badge accent">"focus"</span>
                     }
@@ -198,6 +207,9 @@ pub async fn task_row(
                     }
                 </div>
             </div>
+            <button class="pf-btn ghost icon-only sm" type="button" data-edit-task=(task.id.to_string()) title="Edit task" aria-label="Edit task">
+                <span class="icon icon-sm">"edit"</span>
+            </button>
             <form method="post" action=(format!("/tasks/{}/focus", task.id)) class="row">
                 <input type="hidden" name="redirect" value=(redirect)>
                 <button class="pf-btn ghost icon-only sm" type="submit" title=(if task.is_focus { "Remove from top 3" } else { "Add to top 3" }) aria-label="Toggle focus">
@@ -270,7 +282,15 @@ pub async fn book_row(
     };
     let (bar, bar_percent) = progress(current as i64, total as i64);
     Ok(view! {
-        <a href=(format!("/books/{}", book.book.id)) class="pf-reading-row" style="display:flex">
+        <a
+            href=(format!("/books/{}", book.book.id))
+            class="pf-reading-row"
+            style="display:flex"
+            data-context="book"
+            data-book-id=(book.book.id.to_string())
+            data-book-title=(book.book.title.clone())
+            data-book-status=(book.book.status.clone())
+        >
             <div class=(if large { "pf-book-cover large" } else { "pf-book-cover" })>
                 if book.book.cover_media_id.is_some() {
                     <img src=(format!("/media/{}", book.book.cover_media_id.unwrap())) alt="">

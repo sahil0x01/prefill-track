@@ -25,7 +25,13 @@ path_param!(media_id: Uuid else not_found);
 #[derive(Debug, Deserialize)]
 pub struct DeleteForm {}
 
-fn sniff_content_type(bytes: &[u8]) -> Option<&'static str> {
+#[derive(Debug, Deserialize)]
+pub struct RenameForm {
+    pub filename: String,
+    pub redirect: Option<String>,
+}
+
+pub(crate) fn sniff_content_type(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A]) {
         return Some("image/png");
     }
@@ -63,7 +69,7 @@ fn sniff_content_type(bytes: &[u8]) -> Option<&'static str> {
     None
 }
 
-fn safe_filename(value: Option<&str>) -> String {
+pub(crate) fn safe_filename(value: Option<&str>) -> String {
     let name = value
         .unwrap_or("file")
         .rsplit(['/', '\\'])
@@ -249,6 +255,11 @@ pub async fn delete(
         .await?;
     if let Some(item) = item {
         state(cx).storage.delete(&item.object_key).await;
+        sqlx::query("UPDATE books SET cover_media_id=NULL WHERE cover_media_id=$1 AND user_id=$2")
+            .bind(item.id)
+            .bind(user.id)
+            .execute(pool(cx))
+            .await?;
         sqlx::query("DELETE FROM media WHERE id=$1 AND user_id=$2")
             .bind(item.id)
             .bind(user.id)
@@ -256,6 +267,25 @@ pub async fn delete(
             .await?;
     }
     Ok(see_other(flash_url("/files", Some("File deleted"), None)))
+}
+
+#[route(POST "/(app)/media/{media_id}/rename")]
+pub async fn rename(
+    cx: &Cx,
+    topcoat::router::content::Form(form): topcoat::router::content::Form<RenameForm>,
+) -> Result<SeeOther> {
+    let filename = safe_filename(Some(form.filename.trim()));
+    sqlx::query("UPDATE media SET filename=$3 WHERE id=$1 AND user_id=$2")
+        .bind(media_id(cx)?)
+        .bind(current(cx).id)
+        .bind(filename)
+        .execute(pool(cx))
+        .await?;
+    Ok(see_other(flash_url(
+        &crate::web::quick_add::safe_return(form.redirect.as_deref(), "/files"),
+        Some("File renamed"),
+        None,
+    )))
 }
 
 #[page("/(app)/files")]
@@ -336,7 +366,7 @@ pub async fn files(cx: &Cx) -> Result<impl View> {
                 } else {
                     <div class="pf-media-grid">
                         for item in &visible {
-                            <div class="pf-media-card">
+                            <div class="pf-media-card" data-context="file" data-file-id=(item.id.to_string()) data-file-name=(item.filename.clone()) data-file-url=(format!("/media/{}", item.id))>
                                 <div class="pf-media-preview">
                                     if item.content_type.starts_with("image/") {
                                         <img src=(format!("/media/{}", item.id)) alt=(item.filename.as_str()) loading="lazy">

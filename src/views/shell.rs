@@ -43,6 +43,41 @@ pub struct JournalNav {
     pub entry_count: i64,
 }
 
+#[derive(Debug, Clone)]
+pub struct FolderNavRow {
+    pub id: Uuid,
+    pub name: String,
+    pub depth: i32,
+    pub parent_id: Option<Uuid>,
+}
+
+fn folder_nav_rows(folders: &[crate::models::Folder]) -> Vec<FolderNavRow> {
+    fn walk(
+        folders: &[crate::models::Folder],
+        parent: Option<Uuid>,
+        depth: i32,
+        rows: &mut Vec<FolderNavRow>,
+    ) {
+        let mut children: Vec<&crate::models::Folder> = folders
+            .iter()
+            .filter(|folder| folder.parent_id == parent)
+            .collect();
+        children.sort_by_key(|folder| (folder.sort_order, folder.name.to_lowercase()));
+        for folder in children {
+            rows.push(FolderNavRow {
+                id: folder.id,
+                name: folder.name.clone(),
+                depth,
+                parent_id: folder.parent_id,
+            });
+            walk(folders, Some(folder.id), depth + 1, rows);
+        }
+    }
+    let mut rows = Vec::new();
+    walk(folders, None, 0, &mut rows);
+    rows
+}
+
 pub struct ShellData {
     pub inbox_count: i64,
     pub notes_count: i64,
@@ -72,7 +107,8 @@ impl ShellData {
             i64,
         ) = sqlx::query_as(
             "SELECT
-                (SELECT count(*) FROM inbox_items WHERE user_id = $1 AND status = 'open'),
+                (SELECT count(*) FROM inbox_items WHERE user_id = $1 AND status = 'open')
+                  + (SELECT count(*) FROM tasks WHERE user_id = $1 AND project_id IS NULL AND NOT completed),
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind IN ('note','daily','template')),
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind = 'board'),
                 (SELECT count(*) FROM habits WHERE user_id = $1 AND active),
@@ -308,7 +344,16 @@ async fn sidebar_note_row(cx: &Cx, note: &NoteNav, path: &str) -> Result<impl Vi
         _ => "description",
     };
     Ok(view! {
-        <a href=(href) class=(class) title=(note.title.to_owned())>
+        <a
+            href=(href)
+            class=(class)
+            title=(note.title.to_owned())
+            data-context="note"
+            data-note-id=(note.id.to_string())
+            data-note-title=(note.title.clone())
+            data-note-pinned=(if note.is_pinned { "true" } else { "false" })
+            data-note-folder=(note.folder_id.map(|id| id.to_string()).unwrap_or_default())
+        >
             <span class="icon">(icon)</span>
             <span class="truncate">(note.title.to_owned())</span>
             if note.is_pinned {
@@ -341,7 +386,7 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
                     <div class="pf-empty-mini">"No areas yet. Create an area on the Projects page."</div>
                 }
                 for area in &data.areas {
-                    <div class="pf-nav-link" style="min-height:24px;color:#a3a3a3">
+                    <div class="pf-nav-link" style="min-height:24px;color:#a3a3a3" data-context="area" data-area-id=(area.id.to_string()) data-area-name=(area.name.clone()) data-area-color=(area.color.clone())>
                         <span class="left">
                             <span class=(format!("pf-dot {}", area.color))></span>
                             <span>(area.name.to_owned())</span>
@@ -351,6 +396,10 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
                         <a
                             href=(format!("/projects/{}", project.id))
                             class=(if path == format!("/projects/{}", project.id) {"pf-nav-link pf-nav-sub active"} else {"pf-nav-link pf-nav-sub"})
+                            data-context="project"
+                            data-project-id=(project.id.to_string())
+                            data-project-name=(project.name.clone())
+                            data-project-status="active"
                         >
                             <span class="left">
                                 <span class=(format!("pf-dot {}", project.color))></span>
@@ -363,6 +412,10 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
                     <a
                         href=(format!("/projects/{}", project.id))
                         class=(if path == format!("/projects/{}", project.id) {"pf-nav-link pf-nav-sub active"} else {"pf-nav-link pf-nav-sub"})
+                        data-context="project"
+                        data-project-id=(project.id.to_string())
+                        data-project-name=(project.name.clone())
+                        data-project-status="active"
                     >
                         <span class="left">
                             <span class=(format!("pf-dot {}", project.color))></span>
@@ -401,6 +454,7 @@ async fn notes_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
         .iter()
         .filter(|n| n.folder_id.is_none() && n.kind != "daily")
         .collect();
+    let folder_rows = folder_nav_rows(&data.folders);
     Ok(view! {
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-head">
@@ -414,24 +468,31 @@ async fn notes_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
                 nav_link(href: "/daily", icon: "today", label: "Daily note", count: None, active: path.starts_with("/daily"))
                 nav_link(href: "/templates", icon: "content_copy", label: "Templates", count: None, active: path.starts_with("/templates"))
                 nav_link(href: "/notes?kind=board", icon: "dashboard", label: "Whiteboards", count: Some(data.boards_count), active: false)
+                nav_link(href: "/files", icon: "folder_copy", label: "Files", count: None, active: path.starts_with("/files"))
             </nav>
         </div>
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Folders"</div>
             <div class="pf-tree">
-                for folder in &data.folders {
-                    <details class="pf-tree-folder" open="true">
-                        <summary class="pf-tree-row folder">
-                            <span class="icon">"folder"</span>
-                            <span class="truncate">(folder.name.to_owned())</span>
-                            <span class="count right">(data.notes.iter().filter(|n| n.folder_id == Some(folder.id)).count())</span>
-                        </summary>
-                        for note in data.notes.iter().filter(|n| n.folder_id == Some(folder.id)) {
-                            <div class="pf-tree-indent">
-                                sidebar_note_row(note: note, path: path)
-                            </div>
-                        }
-                    </details>
+                for folder in &folder_rows {
+                    <a
+                        class="pf-tree-row folder"
+                        href=(format!("/notes?folder={}", folder.id))
+                        style=(format!("padding-left:{}px", 7 + folder.depth * 14))
+                        data-context="folder"
+                        data-folder-id=(folder.id.to_string())
+                        data-folder-name=(folder.name.clone())
+                        data-folder-parent=(folder.parent_id.map(|id| id.to_string()).unwrap_or_default())
+                    >
+                        <span class="icon">"folder"</span>
+                        <span class="truncate">(folder.name.to_owned())</span>
+                        <span class="count right">(data.notes.iter().filter(|n| n.folder_id == Some(folder.id)).count())</span>
+                    </a>
+                    for note in data.notes.iter().filter(|n| n.folder_id == Some(folder.id)) {
+                        <div class="pf-tree-indent" style=(format!("padding-left:{}px", 20 + folder.depth * 14))>
+                            sidebar_note_row(note: note, path: path)
+                        </div>
+                    }
                 }
                 if root_notes.is_empty() && data.folders.is_empty() {
                     <div class="pf-empty-mini">"This vault is empty. Start a note."</div>
@@ -440,6 +501,11 @@ async fn notes_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
                     sidebar_note_row(note: note, path: path)
                 }
             </div>
+            <form method="post" action="/folders" class="row" style="gap:3px;margin-top:4px">
+                <input type="hidden" name="redirect" value="/notes">
+                <input class="pf-input" name="name" placeholder="New folder" aria-label="New folder" maxlength="100" required="true" style="min-height:24px;font-size:10px">
+                <button class="pf-btn ghost icon-only sm" type="submit" aria-label="Create folder"><span class="icon icon-xs">"create_new_folder"</span></button>
+            </form>
         </div>
         if !data.tags.is_empty() {
             <div class="pf-sidebar-group">
@@ -458,7 +524,8 @@ async fn notes_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
             <nav class="pf-nav">
                 <a href="/notes/new" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"description"</span>"New note"</span></a>
                 <a href="/notes/new?kind=board" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"dashboard"</span>"New whiteboard"</span></a>
-                <a href="/templates" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"content_copy"</span>"From template"</span></a>
+                <a href="/notes/new?kind=template" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"content_copy"</span>"New template"</span></a>
+                <a href="/files" class="pf-nav-link"><span class="left"><span class="icon icon-sm">"upload_file"</span>"Upload a file"</span></a>
             </nav>
         </div>
     })
@@ -718,6 +785,75 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                 command_palette()
                 search_palette()
                 switcher_palette()
+                <div class="pf-overlay" id="pf-task-dialog" hidden="true">
+                    <div class="pf-dialog task-editor" role="dialog" aria-modal="true" aria-labelledby="pf-task-dialog-title">
+                        <div class="pf-dialog-head">
+                            <span id="pf-task-dialog-title">"EDIT TASK"</span>
+                            <button class="pf-dialog-close" type="button" data-task-close="true" aria-label="Close task editor">
+                                <span class="icon">"close"</span>
+                            </button>
+                        </div>
+                        <form method="post" id="pf-task-form">
+                            <input type="hidden" name="redirect" value="true" data-task-redirect="true">
+                            <div class="pf-dialog-body stack" style="gap:10px">
+                                <div class="pf-field">
+                                    <label for="pf-task-title">"Task"</label>
+                                    <input class="pf-input" id="pf-task-title" name="title" required="true" maxlength="500" autocomplete="off">
+                                </div>
+                                <div class="pf-field">
+                                    <label for="pf-task-notes">"Notes"</label>
+                                    <textarea class="pf-textarea" id="pf-task-notes" name="notes" rows="3" maxlength="5000" placeholder="Context, links, next step…"></textarea>
+                                </div>
+                                <div class="pf-grid-2" style="gap:10px">
+                                    <div class="pf-field">
+                                        <label for="pf-task-project">"Project"</label>
+                                        <select class="pf-select" id="pf-task-project" name="project_id">
+                                            <option value="">"Inbox · no project"</option>
+                                        </select>
+                                    </div>
+                                    <div class="pf-field">
+                                        <label for="pf-task-section">"Column"</label>
+                                        <select class="pf-select" id="pf-task-section" name="section_id">
+                                            <option value="">"No column"</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div class="pf-grid-3" style="gap:10px">
+                                    <div class="pf-field">
+                                        <label for="pf-task-due">"Due"</label>
+                                        <input class="pf-input" id="pf-task-due" type="date" name="due_date">
+                                    </div>
+                                    <div class="pf-field">
+                                        <label for="pf-task-priority">"Priority"</label>
+                                        <select class="pf-select" id="pf-task-priority" name="priority">
+                                            <option value="1">"P1"</option>
+                                            <option value="2">"P2"</option>
+                                            <option value="3">"P3"</option>
+                                            <option value="4">"P4"</option>
+                                        </select>
+                                    </div>
+                                    <div class="pf-field">
+                                        <label for="pf-task-labels">"Labels"</label>
+                                        <input class="pf-input" id="pf-task-labels" name="labels" maxlength="500" placeholder="comma, separated">
+                                    </div>
+                                </div>
+                                <label class="pf-checkline"><input type="checkbox" name="is_focus" value="true" data-task-focus="true">" Add to Top 3"</label>
+                                <div class="pf-divider"></div>
+                                <div class="row between">
+                                    <span class="hint">"Saving updates this task everywhere it appears."</span>
+                                    <button class="pf-btn danger sm" type="button" data-task-delete="true">"Delete task"</button>
+                                </div>
+                            </div>
+                            <div class="pf-dialog-foot">
+                                <span class="muted">"Enter saves · Esc closes"</span>
+                                <div class="row" style="gap:6px">
+                                    <button class="pf-btn" type="button" data-task-close="true">"Cancel"</button>
+                                    <button class="pf-btn primary" type="submit">"Save task"</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
                 <div id="pf-preview" class="pf-preview-card" hidden="true"></div>
                 <div id="pf-confirm-root"></div>
                 <form id="pf-logout-form" method="post" action="/logout" hidden="true"></form>
@@ -745,6 +881,9 @@ pub async fn ribbon(cx: &Cx, data: &ShellData) -> Result<impl View> {
                 rail_link(href: "/graph", icon: "hub", label: "Graph", active: section == "graph")
             </div>
             <div class="pf-rail-bottom">
+                <button class="pf-rail-link" type="button" data-theme-toggle="true" title="Toggle light/dark theme" aria-label="Toggle light/dark theme">
+                    <span class="icon" data-theme-icon="true">"light_mode"</span>
+                </button>
                 <div class="pf-rail-sep"></div>
                 rail_link(href: "/settings", icon: "settings", label: "Settings", active: section == "settings")
                 <details class="pf-dropdown">
@@ -805,7 +944,7 @@ pub async fn topbar(cx: &Cx, data: &ShellData) -> Result<impl View> {
                 <button class="pf-btn ghost icon-only sm" type="button" data-toggle-context="true" title="Show details · [" aria-label="Toggle details">
                     <span class="icon">"right_panel_open"</span>
                 </button>
-                <span class="tiny muted nowrap" title="Server time">(fmt_time(local.time()))</span>
+                <span class="tiny muted nowrap" title="Local time" data-live-clock="true" data-timezone=(user.timezone.as_str())>(fmt_time(local.time()))</span>
             </div>
         </header>
         <div class="pf-tabbar" id="pf-tabs" data-current-path=(path) data-current-title=(title.clone()) data-current-icon=(nav_icon_for(path))>
@@ -820,6 +959,9 @@ pub async fn topbar(cx: &Cx, data: &ShellData) -> Result<impl View> {
             </div>
             <button class="pf-tab-new" type="button" data-open-switcher="true" title="Open a tab · ⌘O" aria-label="Open a tab">
                 <span class="icon icon-xs">"add"</span>
+            </button>
+            <button class="pf-tab-new" type="button" data-tab-actions="true" title="Tab actions" aria-label="Tab actions">
+                <span class="icon icon-xs">"more_horiz"</span>
             </button>
             <span class="pf-muted small tab-inbox" style="margin-left:auto;padding:0 10px;display:flex;align-items:center">
                 (data.inbox_count) " in inbox"

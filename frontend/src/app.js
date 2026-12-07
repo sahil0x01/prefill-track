@@ -88,9 +88,13 @@ function openOverlay(element, trigger = document.activeElement) {
   lastFocus = trigger;
   element.hidden = false;
   document.body.classList.add("overlay-open");
-  const focus = element.querySelector(
-    "input:not([type=hidden]), textarea, button.primary, button",
-  );
+  const focus =
+    element.querySelector(
+      ".pf-dialog-body input:not([type=hidden]), .pf-dialog-body textarea, .pf-dialog-body select",
+    ) ||
+    element.querySelector(
+      "input:not([type=hidden]), textarea, button.primary, button",
+    );
   setTimeout(() => focus?.focus(), 20);
 }
 function closeOverlay(element) {
@@ -475,55 +479,111 @@ function setupTabs() {
   }
   const title = currentPageTitle() || container.dataset.currentTitle || "Untitled";
   const existing = tabs.find((tab) => tab.href === path);
-  if (existing) existing.title = title;
-  else tabs.push({ title, href: path, icon });
-  tabs = tabs.slice(-8);
-  const addButton = container.querySelector(".pf-tab-new");
-  const inboxLabel = container.querySelector(".tab-inbox");
-  container.replaceChildren();
-  tabs.forEach((tab) => {
-    const wrapper = document.createElement("div");
-    wrapper.className = `pf-tab${tab.href === path ? " active" : ""}`;
-    wrapper.dataset.tabHref = tab.href;
-    const link = document.createElement("a");
-    link.className = "pf-tab-link";
-    link.href = tab.href;
-    link.innerHTML = `<span class="icon icon-xs">${escapeHtml(tab.icon || "description")}</span><span class="tab-label truncate">${escapeHtml(tab.title)}</span>`;
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "tab-close";
-    close.setAttribute("aria-label", "Close tab");
-    close.innerHTML = '<span class="icon icon-xs">close</span>';
-    close.addEventListener("click", (event) => {
-      event.preventDefault();
-      const next = tabs.filter((candidate) => candidate.href !== tab.href);
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      if (tab.href === path) {
-        const fallback = next.at(-1)?.href || "/";
-        window.location.href = fallback;
-      } else {
-        wrapper.remove();
-      }
-    });
-    wrapper.append(link, close);
-    container.appendChild(wrapper);
-  });
-  const freshAdd = document.createElement("button");
-  freshAdd.type = "button";
-  freshAdd.className = "pf-tab-new";
-  freshAdd.title = "Open a tab · ⌘O";
-  freshAdd.setAttribute("aria-label", "Open a tab");
-  freshAdd.innerHTML = '<span class="icon icon-xs">add</span>';
-  freshAdd.addEventListener("click", () => window.prefillOpenSwitcher?.());
-  container.appendChild(freshAdd);
-  if (inboxLabel) {
-    const label = document.createElement("span");
-    label.className = "pf-muted small tab-inbox";
-    label.style.cssText = "margin-left:auto;padding:0 10px;display:flex;align-items:center";
-    label.textContent = inboxLabel.textContent;
-    container.appendChild(label);
+  if (existing) {
+    existing.title = title;
+    existing.icon = icon;
+  } else {
+    tabs.push({ title, href: path, icon });
   }
-  localStorage.setItem(storageKey, JSON.stringify(tabs));
+  tabs = tabs.slice(-10);
+  const inboxLabel = container.querySelector(".tab-inbox")?.textContent || "";
+  const persist = () => localStorage.setItem(storageKey, JSON.stringify(tabs));
+
+  const closeTab = (href) => {
+    const next = tabs.filter((candidate) => candidate.href !== href);
+    tabs = next;
+    persist();
+    if (href === path) {
+      window.location.href = next.at(-1)?.href || "/";
+    } else {
+      render();
+    }
+  };
+
+  const closeOthers = (href) => {
+    tabs = tabs.filter((candidate) => candidate.href === href);
+    persist();
+    if (href !== path) window.location.href = href;
+    else render();
+  };
+
+  const closeAll = () => {
+    tabs = [];
+    persist();
+    window.location.href = "/";
+  };
+
+  const tabMenu = (href) => {
+    const tab = tabs.find((candidate) => candidate.href === href);
+    return [
+      { label: "Close tab", icon: "close", action: () => closeTab(href) },
+      { label: "Close other tabs", icon: "tab_close", action: () => closeOthers(href) },
+      { separator: true },
+      { label: "Close all tabs", icon: "close", danger: true, action: closeAll },
+    ].filter(Boolean);
+  };
+
+  function render() {
+    container.replaceChildren();
+    tabs.forEach((tab) => {
+      const wrapper = document.createElement("div");
+      wrapper.className = `pf-tab${tab.href === path ? " active" : ""}`;
+      wrapper.dataset.tabHref = tab.href;
+      const link = document.createElement("a");
+      link.className = "pf-tab-link";
+      link.href = tab.href;
+      link.innerHTML = `<span class="icon icon-xs">${escapeHtml(tab.icon || "description")}</span><span class="tab-label truncate">${escapeHtml(tab.title)}</span>`;
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "tab-close";
+      close.setAttribute("aria-label", "Close tab");
+      close.innerHTML = '<span class="icon icon-xs">close</span>';
+      close.addEventListener("click", (event) => {
+        event.preventDefault();
+        closeTab(tab.href);
+      });
+      wrapper.append(link, close);
+      wrapper.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        openContextMenu(tabMenu(tab.href), event.clientX, event.clientY);
+      });
+      wrapper.addEventListener("auxclick", (event) => {
+        if (event.button === 1) closeTab(tab.href);
+      });
+      container.appendChild(wrapper);
+    });
+    const freshAdd = document.createElement("button");
+    freshAdd.type = "button";
+    freshAdd.className = "pf-tab-new";
+    freshAdd.title = "Open a tab · ⌘O";
+    freshAdd.setAttribute("aria-label", "Open a tab");
+    freshAdd.innerHTML = '<span class="icon icon-xs">add</span>';
+    freshAdd.addEventListener("click", () => window.prefillOpenSwitcher?.());
+    container.appendChild(freshAdd);
+
+    const actions = document.createElement("button");
+    actions.type = "button";
+    actions.className = "pf-tab-new";
+    actions.title = "Tab actions";
+    actions.setAttribute("aria-label", "Tab actions");
+    actions.innerHTML = '<span class="icon icon-xs">more_horiz</span>';
+    actions.addEventListener("click", () => {
+      const rect = actions.getBoundingClientRect();
+      openContextMenu(tabMenu(path), rect.right, rect.bottom + 4);
+    });
+    container.appendChild(actions);
+
+    if (inboxLabel) {
+      const label = document.createElement("span");
+      label.className = "pf-muted small tab-inbox";
+      label.style.cssText = "margin-left:auto;padding:0 10px;display:flex;align-items:center";
+      label.textContent = inboxLabel.trim() || inboxLabel;
+      container.appendChild(label);
+    }
+  }
+
+  persist();
+  render();
 }
 
 function currentPageTitle() {
@@ -532,6 +592,117 @@ function currentPageTitle() {
   const heading = document.querySelector(".pf-page-title, .pf-writing-page h1");
   if (heading && heading.textContent.trim()) return heading.textContent.trim();
   return "";
+}
+
+function setupTheme() {
+  const key = "prefill.theme";
+  const apply = (theme) => {
+    const light = theme === "light";
+    if (light) document.documentElement.dataset.theme = "light";
+    else delete document.documentElement.dataset.theme;
+    const icon = $("[data-theme-icon]");
+    if (icon) icon.textContent = light ? "dark_mode" : "light_mode";
+    const meta = $("[data-theme-color]");
+    if (meta) meta.setAttribute("content", light ? "#f7f7f4" : "#000000");
+    $$("[data-theme-toggle]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(light));
+      button.title = light ? "Switch to dark theme" : "Switch to light theme";
+    });
+  };
+  let saved = "dark";
+  try {
+    saved = localStorage.getItem(key) || "dark";
+  } catch {
+    /* ignore storage */
+  }
+  apply(saved);
+  $$("[data-theme-toggle]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      try {
+        localStorage.setItem(key, next);
+      } catch {
+        /* ignore storage */
+      }
+      apply(next);
+    }),
+  );
+}
+
+function setupClock() {
+  $$("[data-live-clock]").forEach((node) => {
+    const zone = node.dataset.timezone || "";
+    let formatter;
+    try {
+      formatter = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+        timeZone: zone || undefined,
+      });
+    } catch {
+      formatter = new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      });
+    }
+    const paint = () => {
+      const now = new Date();
+      node.textContent = formatter.format(now);
+      node.title = `Local time${zone ? ` · ${zone}` : ""}`;
+    };
+    paint();
+    setInterval(paint, 1000);
+  });
+}
+
+function setupBoardDrag() {
+  let dragged = null;
+  document.addEventListener("dragstart", (event) => {
+    const card = event.target.closest("[data-board-card]");
+    if (!card) return;
+    dragged = card;
+    card.classList.add("dragging");
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", card.dataset.boardCard || "");
+  });
+  document.addEventListener("dragend", () => {
+    dragged?.classList.remove("dragging");
+    $$(".pf-board-column-list.drag-over").forEach((node) => node.classList.remove("drag-over"));
+    dragged = null;
+  });
+  document.addEventListener("dragover", (event) => {
+    const column = event.target.closest("[data-board-drop]");
+    if (!column || !dragged) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    $$(".pf-board-column-list.drag-over").forEach((node) => {
+      if (node !== column) node.classList.remove("drag-over");
+    });
+    column.classList.add("drag-over");
+  });
+  document.addEventListener("dragleave", (event) => {
+    const column = event.target.closest("[data-board-drop]");
+    if (column && !column.contains(event.relatedTarget)) column.classList.remove("drag-over");
+  });
+  document.addEventListener("drop", (event) => {
+    const column = event.target.closest("[data-board-drop]");
+    if (!column || !dragged) return;
+    event.preventDefault();
+    const card = dragged;
+    const targetSection = column.dataset.boardDrop;
+    const sourceColumn = card.closest("[data-board-column]")?.dataset.boardColumn;
+    column.classList.remove("drag-over");
+    if (targetSection && targetSection !== sourceColumn) {
+      submitPost(`/tasks/${card.dataset.boardCard}/move`, {
+        section_id: targetSection,
+        redirect: currentLocation(),
+      });
+    }
+  });
 }
 
 function refreshTabTitle(title) {
@@ -685,6 +856,523 @@ function setupConfirms() {
       });
     }
   });
+}
+
+/* ---------- Context menus, prompts and task editing ---------- */
+
+let contextMenuNode = null;
+let suppressContextMenuClose = false;
+
+function closeContextMenu() {
+  contextMenuNode?.remove();
+  contextMenuNode = null;
+}
+
+function openContextMenu(items, x, y) {
+  closeContextMenu();
+  if (!items?.length) return;
+  const menu = document.createElement("div");
+  menu.className = "pf-context-menu";
+  menu.setAttribute("role", "menu");
+  for (const item of items) {
+    if (!item) continue;
+    if (item.separator) {
+      const separator = document.createElement("div");
+      separator.className = "pf-context-sep";
+      menu.appendChild(separator);
+      continue;
+    }
+    const node = document.createElement(item.href ? "a" : "button");
+    node.className = `pf-context-item${item.danger ? " danger" : ""}${item.disabled ? " disabled" : ""}`;
+    node.setAttribute("role", "menuitem");
+    if (item.href) node.href = item.href;
+    else node.type = "button";
+    if (item.icon) {
+      const icon = document.createElement("span");
+      icon.className = "icon icon-sm";
+      icon.textContent = item.icon;
+      node.appendChild(icon);
+    }
+    const label = document.createElement("span");
+    label.className = "grow truncate";
+    label.textContent = item.label;
+    node.appendChild(label);
+    if (item.hint) {
+      const hint = document.createElement("span");
+      hint.className = "tiny muted";
+      hint.textContent = item.hint;
+      node.appendChild(hint);
+    }
+    node.addEventListener("click", async (event) => {
+      event.preventDefault();
+      if (item.disabled) return;
+      closeContextMenu();
+      if (item.action) await item.action();
+      else if (item.href) window.location.href = item.href;
+    });
+    menu.appendChild(node);
+  }
+  document.body.appendChild(menu);
+  const rect = menu.getBoundingClientRect();
+  const left = Math.max(6, Math.min(x, window.innerWidth - rect.width - 6));
+  const top = Math.max(6, Math.min(y, window.innerHeight - rect.height - 6));
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+  contextMenuNode = menu;
+  suppressContextMenuClose = true;
+  setTimeout(() => {
+    suppressContextMenuClose = false;
+  }, 0);
+}
+
+function closeAllContextMenus() {
+  closeContextMenu();
+  $$("details.pf-dropdown[open]").forEach((details) => details.removeAttribute("open"));
+}
+
+document.addEventListener("click", (event) => {
+  if (suppressContextMenuClose) {
+    suppressContextMenuClose = false;
+    return;
+  }
+  if (contextMenuNode && !event.target.closest(".pf-context-menu")) closeContextMenu();
+});
+document.addEventListener("scroll", () => closeContextMenu(), true);
+window.addEventListener("resize", () => closeContextMenu());
+
+function submitPost(action, fields = {}) {
+  const form = document.createElement("form");
+  form.method = "post";
+  form.action = action;
+  form.hidden = true;
+  for (const [name, value] of Object.entries(fields)) {
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = name;
+    input.value = value ?? "";
+    form.appendChild(input);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
+function currentLocation() {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
+function promptValue({
+  title = "Edit",
+  label = "Value",
+  value = "",
+  placeholder = "",
+  confirmLabel = "Save",
+} = {}) {
+  return new Promise((resolve) => {
+    const overlay = document.createElement("div");
+    overlay.className = "pf-overlay center";
+    overlay.innerHTML = `
+      <div class="pf-dialog confirm" role="dialog" aria-modal="true" aria-labelledby="pf-prompt-title">
+        <div class="pf-dialog-head"><span id="pf-prompt-title">${escapeHtml(title)}</span><button type="button" class="pf-dialog-close" data-prompt-cancel aria-label="Close"><span class="icon">close</span></button></div>
+        <form class="pf-dialog-body stack" style="gap:10px">
+          <label class="pf-label" for="pf-prompt-input">${escapeHtml(label)}</label>
+          <input class="pf-input" id="pf-prompt-input" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" autocomplete="off" required>
+          <div class="row" style="justify-content:flex-end;gap:6px">
+            <button class="pf-btn" type="button" data-prompt-cancel>Cancel</button>
+            <button class="pf-btn primary" type="submit">${escapeHtml(confirmLabel)}</button>
+          </div>
+        </form>
+      </div>`;
+    document.body.appendChild(overlay);
+    const input = overlay.querySelector("input");
+    const form = overlay.querySelector("form");
+    const close = (result) => {
+      overlay.remove();
+      document.removeEventListener("keydown", onKey, true);
+      resolve(result);
+    };
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(null);
+      }
+    };
+    overlay.querySelectorAll("[data-prompt-cancel]").forEach((node) =>
+      node.addEventListener("click", () => close(null)),
+    );
+    overlay.addEventListener("mousedown", (event) => {
+      if (event.target === overlay) close(null);
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const next = input.value.trim();
+      close(next || null);
+    });
+    document.addEventListener("keydown", onKey, true);
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 20);
+  });
+}
+
+function contextItems(host) {
+  const type = host.dataset.context;
+  const redirect = currentLocation();
+  if (type === "task") {
+    const id = host.dataset.taskId;
+    const completed = host.dataset.taskCompleted === "true";
+    const focused = host.dataset.taskFocus === "true";
+    const project = host.dataset.taskProject;
+    return [
+      { label: "Edit task", icon: "edit", action: () => window.prefillOpenTask?.(id) },
+      {
+        label: completed ? "Reopen task" : "Complete task",
+        icon: "check_circle",
+        action: () => submitPost(`/tasks/${id}/toggle`, { redirect }),
+      },
+      {
+        label: focused ? "Remove from Top 3" : "Add to Top 3",
+        icon: "star",
+        action: () => submitPost(`/tasks/${id}/focus`, { redirect }),
+      },
+      project ? { label: "Open project", icon: "folder_open", href: `/projects/${project}` } : null,
+      { separator: true },
+      {
+        label: "Delete task",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction("Delete this task?", "Delete task", () => submitPost(`/tasks/${id}/delete`, { redirect })),
+      },
+    ];
+  }
+  if (type === "project") {
+    const id = host.dataset.projectId;
+    const name = host.dataset.projectName || "project";
+    return [
+      { label: "Open project", icon: "folder_open", href: `/projects/${id}` },
+      { label: "Edit project", icon: "settings", href: `/projects/${id}#project-settings` },
+      { separator: true },
+      { label: "Mark active", icon: "play_arrow", action: () => submitPost(`/projects/${id}/status`, { status: "active", redirect }) },
+      { label: "Pause project", icon: "pause", action: () => submitPost(`/projects/${id}/status`, { status: "paused", redirect }) },
+      { label: "Complete project", icon: "task_alt", action: () => submitPost(`/projects/${id}/status`, { status: "completed", redirect }) },
+      { separator: true },
+      {
+        label: "Delete project",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${name}”? Its tasks stay in the workspace without a project.`, "Delete project", () => submitPost(`/projects/${id}/delete`, { redirect })),
+      },
+    ];
+  }
+  if (type === "area") {
+    const id = host.dataset.areaId;
+    const name = host.dataset.areaName || "";
+    const update = (color) => {
+      const chosen = color || host.dataset.areaColor || "dot-cyan";
+      submitPost(`/areas/${id}/update`, { name: host.dataset.areaName || name, color: chosen, redirect });
+    };
+    return [
+      {
+        label: "Rename area",
+        icon: "edit",
+        action: async () => {
+          const next = await promptValue({ title: "Rename area", label: "Area name", value: host.dataset.areaName || "", confirmLabel: "Rename" });
+          if (next) submitPost(`/areas/${id}/update`, { name: next, color: host.dataset.areaColor || "dot-cyan", redirect });
+        },
+      },
+      { separator: true },
+      { label: "Color · Cyan", icon: "palette", action: () => update("dot-cyan") },
+      { label: "Color · Blue", icon: "palette", action: () => update("dot-blue") },
+      { label: "Color · Purple", icon: "palette", action: () => update("dot-purple") },
+      { label: "Color · Amber", icon: "palette", action: () => update("dot-amber") },
+      { label: "Color · Green", icon: "palette", action: () => update("dot-green") },
+      { label: "Color · Pink", icon: "palette", action: () => update("dot-pink") },
+      { separator: true },
+      {
+        label: "Delete area",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete the area “${name}”? Projects stay without a grouping.`, "Delete area", () => submitPost(`/areas/${id}/delete`, { redirect })),
+      },
+    ];
+  }
+  if (type === "column") {
+    const id = host.dataset.sectionId;
+    const project = host.dataset.projectId;
+    const name = host.dataset.sectionName || "";
+    return [
+      {
+        label: "Add card",
+        icon: "add",
+        action: () => {
+          const column = host.closest(".pf-board-column") || host;
+          const input = column.querySelector(".pf-board-add-card input");
+          if (input) {
+            input.focus();
+            return;
+          }
+          const select = document.querySelector('.pf-create-row select[name="section_id"]');
+          if (select) select.value = id;
+          document.querySelector('.pf-create-row input[name="title"]')?.focus();
+        },
+      },
+      {
+        label: "Rename column",
+        icon: "edit",
+        action: async () => {
+          const next = await promptValue({ title: "Rename column", label: "Column name", value: name, confirmLabel: "Rename" });
+          if (next) submitPost(`/projects/${project}/sections/${id}/update`, { name: next });
+        },
+      },
+      { separator: true },
+      {
+        label: "Delete column",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${name}”? Its cards move to another column.`, "Delete column", () => submitPost(`/projects/${project}/sections/${id}/delete`, {})),
+      },
+    ];
+  }
+  if (type === "note") {
+    const id = host.dataset.noteId;
+    const title = host.dataset.noteTitle || "note";
+    const pinned = host.dataset.notePinned === "true";
+    return [
+      { label: "Open note", icon: "description", href: `/notes/${id}` },
+      { label: "Duplicate note", icon: "content_copy", action: () => submitPost(`/notes/${id}/duplicate`, {}) },
+      { label: pinned ? "Unpin note" : "Pin note", icon: "push_pin", action: () => submitPost(`/notes/${id}/pin`, {}) },
+      { separator: true },
+      {
+        label: "Delete note",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${title}”?`, "Delete note", () => submitPost(`/notes/${id}/delete`, {})),
+      },
+    ];
+  }
+  if (type === "folder") {
+    const id = host.dataset.folderId;
+    const name = host.dataset.folderName || "folder";
+    return [
+      {
+        label: "New note here",
+        icon: "note_add",
+        action: async () => {
+          const title = await promptValue({ title: "New note", label: "Note title", placeholder: "Title", confirmLabel: "Create note" });
+          if (title) submitPost("/notes", { title, folder_id: id, kind: "note" });
+        },
+      },
+      {
+        label: "New subfolder",
+        icon: "create_new_folder",
+        action: async () => {
+          const child = await promptValue({ title: "New subfolder", label: "Folder name", placeholder: "Folder name", confirmLabel: "Create folder" });
+          if (child) submitPost("/folders", { name: child, parent_id: id, redirect: "/notes" });
+        },
+      },
+      {
+        label: "Rename folder",
+        icon: "edit",
+        action: async () => {
+          const next = await promptValue({ title: "Rename folder", label: "Folder name", value: name, confirmLabel: "Rename" });
+          if (next) submitPost(`/folders/${id}/update`, { name: next, parent_id: host.dataset.folderParent || "", redirect: "/notes" });
+        },
+      },
+      { separator: true },
+      {
+        label: "Delete folder",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${name}”? Notes stay in the vault.`, "Delete folder", () => submitPost(`/folders/${id}/delete`, {})),
+      },
+    ];
+  }
+  if (type === "book") {
+    const id = host.dataset.bookId;
+    const title = host.dataset.bookTitle || "book";
+    return [
+      { label: "Open book", icon: "book_2", href: `/books/${id}` },
+      { separator: true },
+      { label: "Mark reading", icon: "auto_stories", action: () => submitPost(`/books/${id}/status`, { status: "reading", redirect }) },
+      { label: "Mark finished", icon: "task_alt", action: () => submitPost(`/books/${id}/status`, { status: "done", redirect }) },
+      { label: "Move to up next", icon: "schedule", action: () => submitPost(`/books/${id}/status`, { status: "up_next", redirect }) },
+      { separator: true },
+      {
+        label: "Delete book",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${title}” and its reading log?`, "Delete book", () => submitPost(`/books/${id}/delete`, {})),
+      },
+    ];
+  }
+  if (type === "file") {
+    const id = host.dataset.fileId;
+    const name = host.dataset.fileName || "file";
+    const url = host.dataset.fileUrl || `/media/${id}`;
+    return [
+      { label: "Open file", icon: "open_in_new", href: url },
+      {
+        label: "Copy link",
+        icon: "content_copy",
+        action: async () => {
+          try {
+            await navigator.clipboard.writeText(`${window.location.origin}${url}`);
+            toast("Link copied.");
+          } catch {
+            toast("Couldn't copy the link.", { error: true });
+          }
+        },
+      },
+      {
+        label: "Rename file",
+        icon: "edit",
+        action: async () => {
+          const next = await promptValue({ title: "Rename file", label: "File name", value: name, confirmLabel: "Rename" });
+          if (next) submitPost(`/media/${id}/rename`, { filename: next, redirect: "/files" });
+        },
+      },
+      { separator: true },
+      {
+        label: "Delete file",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Delete “${name}”?`, "Delete file", () => submitPost(`/media/${id}/delete`, {})),
+      },
+    ];
+  }
+  if (type === "inbox") {
+    const id = host.dataset.inboxId;
+    const title = host.dataset.inboxTitle || "item";
+    return [
+      { label: "Triage to task", icon: "check_box", action: () => submitPost(`/inbox/${id}/triage`, { as_kind: "task" }) },
+      {
+        label: "Delete capture",
+        icon: "delete",
+        danger: true,
+        action: () => confirmAction(`Let go of “${title}”?`, "Delete capture", () => submitPost(`/inbox/${id}/delete`, { redirect: "/inbox" })),
+      },
+    ];
+  }
+  return [];
+}
+
+document.addEventListener("contextmenu", (event) => {
+  if (event.target.closest("input, textarea, select, [contenteditable='true']")) return;
+  const host = event.target.closest("[data-context]");
+  if (!host) return;
+  const items = contextItems(host).filter(Boolean);
+  if (!items.length) return;
+  event.preventDefault();
+  if (host.closest(".pf-tab")) return;
+  openContextMenu(items, event.clientX, event.clientY);
+});
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest("[data-context-trigger]");
+  if (!trigger) return;
+  const host = trigger.closest("[data-context]");
+  if (!host) return;
+  event.preventDefault();
+  const rect = trigger.getBoundingClientRect();
+  openContextMenu(contextItems(host).filter(Boolean), rect.right, rect.bottom + 4);
+});
+
+function setupTaskEditor() {
+  const dialog = $("#pf-task-dialog");
+  if (!dialog) return;
+  const form = $("#pf-task-form", dialog);
+  const projectSelect = $("#pf-task-project", dialog);
+  const sectionSelect = $("#pf-task-section", dialog);
+  let projects = [];
+  let currentTask = null;
+
+  const fillSections = (projectId, selected) => {
+    sectionSelect.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "No column";
+    sectionSelect.appendChild(none);
+    const project = projects.find((candidate) => candidate.id === projectId);
+    for (const section of project?.sections || []) {
+      const option = document.createElement("option");
+      option.value = section.id;
+      option.textContent = section.name;
+      if (section.id === selected) option.selected = true;
+      sectionSelect.appendChild(option);
+    }
+    sectionSelect.disabled = !project;
+  };
+
+  projectSelect.addEventListener("change", () => fillSections(projectSelect.value, ""));
+
+  $$("[data-task-close]", dialog).forEach((node) =>
+    node.addEventListener("click", () => closeOverlay(dialog)),
+  );
+  dialog.addEventListener("mousedown", (event) => {
+    if (event.target === dialog) closeOverlay(dialog);
+  });
+  form.addEventListener("submit", () => setSaveState("saving", "saving task…"));
+  $("[data-task-delete]", dialog)?.addEventListener("click", () => {
+    if (!currentTask) return;
+    confirmAction("Delete this task?", "Delete task", () => {
+      submitPost(`/tasks/${currentTask.id}/delete`, { redirect: currentLocation() });
+    });
+  });
+
+  window.prefillOpenTask = async (taskId) => {
+    if (!taskId) return;
+    try {
+      const data = await fetchJson(`/api/tasks/${taskId}`);
+      currentTask = data.task;
+      projects = data.projects || [];
+      form.action = `/tasks/${taskId}/update`;
+      $("[data-task-redirect]", dialog).value = currentLocation();
+      $("#pf-task-title", dialog).value = currentTask.title || "";
+      $("#pf-task-notes", dialog).value = currentTask.notes || "";
+      $("#pf-task-due", dialog).value = currentTask.due_date || "";
+      $("#pf-task-priority", dialog).value = String(currentTask.priority || 2);
+      $("#pf-task-labels", dialog).value = (currentTask.labels || []).join(", ");
+      $("[data-task-focus]", dialog).checked = Boolean(currentTask.is_focus);
+
+      projectSelect.replaceChildren();
+      const inbox = document.createElement("option");
+      inbox.value = "";
+      inbox.textContent = "Inbox · no project";
+      projectSelect.appendChild(inbox);
+      for (const project of projects) {
+        const option = document.createElement("option");
+        option.value = project.id;
+        option.textContent = project.name;
+        if (project.id === currentTask.project_id) option.selected = true;
+        projectSelect.appendChild(option);
+      }
+      fillSections(currentTask.project_id || "", currentTask.section_id || "");
+      openOverlay(dialog);
+    } catch (error) {
+      toast(error.message || "Couldn't open this task.", { error: true });
+    }
+  };
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-edit-task]");
+    if (!button) return;
+    event.preventDefault();
+    window.prefillOpenTask(button.dataset.editTask);
+  });
+  document.addEventListener("dblclick", (event) => {
+    const host = event.target.closest('[data-context="task"]');
+    if (!host || event.target.closest("button, a, input, textarea, select")) return;
+    window.prefillOpenTask(host.dataset.taskId);
+  });
+}
+
+function setupContextMenuKeys() {
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && contextMenuNode) {
+      event.preventDefault();
+      closeContextMenu();
+    }
+  }, true);
 }
 
 function setupPreviews() {
@@ -2055,11 +2743,16 @@ function setupOthers() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  setupTheme();
+  setupClock();
   setupOverlays();
   setupQuickAdd();
   setupPalettes();
   setupKeyboard();
   setupTabs();
+  setupTaskEditor();
+  setupContextMenuKeys();
+  setupBoardDrag();
   setupShellToggles();
   setupPasswordToggles();
   setupConfirms();

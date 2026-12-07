@@ -4,7 +4,7 @@ use topcoat::{
     Result,
     context::Cx,
     router::{
-        content::Form,
+        content::{Form, multipart::Multipart},
         error::{SeeOther, see_other},
         page, path_param, route,
     },
@@ -16,8 +16,9 @@ use crate::{
     auth::{current, log_activity},
     models::{Book, BookProgress},
     services::notes::create_note,
-    state::pool,
+    state::{config, pool, state},
     views::common::{flash_url, fmt_day, progress, today_for, truncate_chars},
+    web::media::{safe_filename, sniff_content_type},
 };
 
 path_param!(book_id: Uuid else not_found);
@@ -53,6 +54,12 @@ pub struct ProgressForm {
 #[derive(Debug, Deserialize)]
 pub struct RatingForm {
     pub rating: Option<i16>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct StatusForm {
+    pub status: String,
+    pub redirect: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -192,13 +199,22 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
                                 let page = pages.get(&book.id).copied().unwrap_or(0);
                                 let total = book.total_pages.max(0) as i64;
                                 let (bar, percent) = progress(i64::from(page).min(total), total);
-                                <a class="pf-card interactive stack" href=(format!("/books/{}", book.id)) style="gap:8px">
-                                    <div class="row between">
-                                        <div class="stack" style="gap:2px;min-width:0">
-                                            <strong class="truncate">(book.title.as_str())</strong>
-                                            <span class="small muted truncate">(book.author.as_str())</span>
+                                <a class="pf-card interactive stack" href=(format!("/books/{}", book.id)) style="gap:8px" data-context="book" data-book-id=(book.id.to_string()) data-book-title=(book.title.clone()) data-book-status=(book.status.clone())>
+                                    <div class="row" style="gap:10px;align-items:flex-start">
+                                        <div class="pf-book-cover">
+                                            if let Some(cover_id) = book.cover_media_id {
+                                                <img src=(format!("/media/{cover_id}")) alt="">
+                                            } else {
+                                                <span class="icon">"book_2"</span>
+                                            }
                                         </div>
-                                        <span class="pf-badge">(status_label(&book.status))</span>
+                                        <div class="row between grow" style="align-items:flex-start">
+                                            <div class="stack" style="gap:2px;min-width:0">
+                                                <strong class="truncate">(book.title.as_str())</strong>
+                                                <span class="small muted truncate">(book.author.as_str())</span>
+                                            </div>
+                                            <span class="pf-badge">(status_label(&book.status))</span>
+                                        </div>
                                     </div>
                                     <div class="pf-progress"><span class="bar">(bar)</span><span>
                                         if total > 0 { (format!("{} / {} pages · {}%", page, total, percent)) } else { (format!("{} pages logged", page)) }
@@ -237,8 +253,14 @@ pub async fn library(cx: &Cx) -> Result<impl View> {
                         <div class="pf-card flush">
                             for book in &visible {
                                 let page = pages.get(&book.id).copied().unwrap_or(0);
-                                <div class="pf-list-row" style="align-items:flex-start">
-                                    <span class="pf-book-cover">(book.title.chars().next().unwrap_or('?'))</span>
+                                <div class="pf-list-row" style="align-items:flex-start" data-context="book" data-book-id=(book.id.to_string()) data-book-title=(book.title.clone()) data-book-status=(book.status.clone())>
+                                    <span class="pf-book-cover">
+                                        if let Some(cover_id) = book.cover_media_id {
+                                            <img src=(format!("/media/{cover_id}")) alt="">
+                                        } else {
+                                            (book.title.chars().next().unwrap_or('?'))
+                                        }
+                                    </span>
                                     <div class="stack grow" style="gap:2px;min-width:0">
                                         <a href=(format!("/books/{}", book.id)) class="truncate"><strong>(book.title.as_str())</strong></a>
                                         <span class="small muted truncate">(book.author.as_str())
@@ -383,7 +405,22 @@ pub async fn book_detail(cx: &Cx) -> Result<impl View> {
 
                 <div class="pf-grid-3" style="margin-bottom:18px;align-items:start">
                     <div class="pf-card" style="align-items:center;text-align:center">
-                        <div class="pf-book-cover lg">(record.title.chars().next().unwrap_or('?'))</div>
+                        <div class="pf-book-cover lg">
+                            if let Some(cover_id) = record.cover_media_id {
+                                <img src=(format!("/media/{cover_id}")) alt=(record.title.as_str())>
+                            } else {
+                                (record.title.chars().next().unwrap_or('?'))
+                            }
+                        </div>
+                        <form method="post" action=(format!("/books/{}/cover", record.id)) enctype="multipart/form-data" class="stack" style="gap:4px;width:100%;margin-top:8px">
+                            <input class="pf-input" type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" required="true" aria-label="Book cover" style="font-size:10px">
+                            <button class="pf-btn sm" type="submit">(if record.cover_media_id.is_some() { "Replace cover" } else { "Add cover" })</button>
+                        </form>
+                        if record.cover_media_id.is_some() {
+                            <form method="post" action=(format!("/books/{}/cover/delete", record.id))>
+                                <button class="pf-btn ghost sm" type="submit">"Remove cover"</button>
+                            </form>
+                        }
                         <div class="pf-stars" style="margin-top:10px">
                             for star in 1..=5i16 {
                                 <form method="post" action=(format!("/books/{}/rate", record.id)) style="display:inline">
@@ -465,7 +502,7 @@ pub async fn book_detail(cx: &Cx) -> Result<impl View> {
                             <div class="row between"><span class="hint">"Marking done stamps the finish date."</span><button class="pf-btn primary" type="submit">"Save book"</button></div>
                         </form>
                         <div class="pf-divider"></div>
-                        <form method="post" action=(format!("/books/{}/delete", record.id))>
+                        <form method="post" action=(format!("/books/{}/delete", record.id)) data-confirm=(format!("Delete “{}” and its reading log?", record.title)) data-confirm-label="Delete book">
                             <button class="pf-btn danger sm" type="submit">"Delete book and its log"</button>
                         </form>
                     </div>
@@ -507,6 +544,146 @@ pub async fn book_detail(cx: &Cx) -> Result<impl View> {
     })
 }
 
+#[route(POST "/(app)/books/{book_id}/cover")]
+pub async fn upload_cover(cx: &Cx, mut multipart: Multipart) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let book_id = *book_id(cx)?;
+    let title: Option<String> =
+        sqlx::query_scalar("SELECT title FROM books WHERE id=$1 AND user_id=$2")
+            .bind(book_id)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?;
+    let Some(title) = title else {
+        return Ok(see_other(flash_url(
+            "/library",
+            None,
+            Some("Book not found."),
+        )));
+    };
+    let max = config(cx).upload_max_bytes;
+    let mut filename = None;
+    let mut bytes = Vec::new();
+    while let Some(field) = multipart.next_field().await? {
+        if field.name() == Some("file") {
+            filename = field.file_name().map(str::to_owned);
+            let data = field.bytes().await?;
+            if data.len() > max {
+                return Ok(see_other(flash_url(
+                    &format!("/books/{book_id}"),
+                    None,
+                    Some("That image is larger than the upload limit."),
+                )));
+            }
+            bytes = data.to_vec();
+        }
+    }
+    if bytes.is_empty() {
+        return Ok(see_other(flash_url(
+            &format!("/books/{book_id}"),
+            None,
+            Some("Choose an image for the cover."),
+        )));
+    }
+    let Some(content_type) = sniff_content_type(&bytes).filter(|kind| kind.starts_with("image/"))
+    else {
+        return Ok(see_other(flash_url(
+            &format!("/books/{book_id}"),
+            None,
+            Some("Book covers must be PNG, JPEG, GIF, WebP or AVIF images."),
+        )));
+    };
+    let media_id = Uuid::new_v4();
+    let key = format!(
+        "{}/covers/{}/{}",
+        user.id,
+        media_id,
+        safe_filename(filename.as_deref())
+    );
+    if let Err(error) = state(cx)
+        .storage
+        .put(&key, content_type, bytes.clone())
+        .await
+    {
+        tracing::error!("book cover upload failed: {error}");
+        return Ok(see_other(flash_url(
+            &format!("/books/{book_id}"),
+            None,
+            Some("Could not store that cover."),
+        )));
+    }
+    sqlx::query(
+        "INSERT INTO media (id, user_id, object_key, filename, content_type, size_bytes, purpose)
+         VALUES ($1,$2,$3,$4,$5,$6,'book')",
+    )
+    .bind(media_id)
+    .bind(user.id)
+    .bind(&key)
+    .bind(safe_filename(filename.as_deref()))
+    .bind(content_type)
+    .bind(bytes.len() as i64)
+    .execute(pool)
+    .await?;
+    sqlx::query("UPDATE books SET cover_media_id=$3, updated_at=now() WHERE id=$1 AND user_id=$2")
+        .bind(book_id)
+        .bind(user.id)
+        .bind(media_id)
+        .execute(pool)
+        .await?;
+    log_activity(
+        pool,
+        user.id,
+        "book.cover",
+        "Updated a book cover",
+        &title,
+        Some("book"),
+        Some(book_id),
+    )
+    .await;
+    Ok(see_other(flash_url(
+        &format!("/books/{book_id}"),
+        Some("Cover saved"),
+        None,
+    )))
+}
+
+#[route(POST "/(app)/books/{book_id}/cover/delete")]
+pub async fn delete_cover(cx: &Cx, Form(_form): Form<EmptyForm>) -> Result<SeeOther> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let book_id = book_id(cx)?;
+    let cover: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT m.id, m.object_key FROM media m
+         JOIN books b ON b.cover_media_id=m.id
+         WHERE b.id=$1 AND b.user_id=$2 AND m.user_id=$2",
+    )
+    .bind(book_id)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    sqlx::query(
+        "UPDATE books SET cover_media_id=NULL, updated_at=now() WHERE id=$1 AND user_id=$2",
+    )
+    .bind(book_id)
+    .bind(user.id)
+    .execute(pool)
+    .await?;
+    if let Some((media_id, object_key)) = cover {
+        state(cx).storage.delete(&object_key).await;
+        sqlx::query("DELETE FROM media WHERE id=$1 AND user_id=$2")
+            .bind(media_id)
+            .bind(user.id)
+            .execute(pool)
+            .await?;
+    }
+    Ok(see_other(flash_url(
+        &format!("/books/{book_id}"),
+        Some("Cover removed"),
+        None,
+    )))
+}
+
 #[route(POST "/(app)/books/{book_id}/update")]
 pub async fn update_book(cx: &Cx, Form(form): Form<BookUpdateForm>) -> Result<SeeOther> {
     let new_status = status(form.status.as_deref());
@@ -546,6 +723,32 @@ pub async fn rate_book(cx: &Cx, Form(form): Form<RatingForm>) -> Result<SeeOther
         .execute(pool(cx))
         .await?;
     Ok(see_other(format!("/books/{}", book_id(cx)?)))
+}
+
+#[route(POST "/(app)/books/{book_id}/status")]
+pub async fn set_book_status(cx: &Cx, Form(form): Form<StatusForm>) -> Result<SeeOther> {
+    let next = status(Some(form.status.as_str()));
+    sqlx::query(
+        "UPDATE books SET status=$3,
+            started_on = CASE WHEN $3 = 'reading' AND started_on IS NULL THEN CURRENT_DATE ELSE started_on END,
+            finished_on = CASE WHEN $3 = 'done' AND finished_on IS NULL THEN CURRENT_DATE
+                               WHEN $3 != 'done' THEN NULL ELSE finished_on END,
+            updated_at=now()
+         WHERE id=$1 AND user_id=$2",
+    )
+    .bind(book_id(cx)?)
+    .bind(current(cx).id)
+    .bind(next)
+    .execute(pool(cx))
+    .await?;
+    Ok(see_other(flash_url(
+        &crate::web::quick_add::safe_return(
+            form.redirect.as_deref(),
+            &format!("/books/{}", book_id(cx)?),
+        ),
+        Some("Book status updated"),
+        None,
+    )))
 }
 
 #[route(POST "/(app)/books/{book_id}/progress")]

@@ -16,10 +16,11 @@ pub(crate) fn document_head(title: &str, with_editor: bool) -> topcoat::view::Un
     trusted(format!(
         r##"<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#000000" data-theme-color="true">
 <meta name="description" content="prefill — a private personal workspace for tasks, habits, notes and journaling.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>(function(){{try{{var t=localStorage.getItem("prefill.theme");if(t==="light"){{document.documentElement.dataset.theme="light";}}}}catch(e){{}}}})();</script>
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/katex/katex.min.css">
 <script src="/dist/app.js" defer></script>
