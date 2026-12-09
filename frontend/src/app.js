@@ -361,6 +361,7 @@ function setupPalettes() {
     event.preventDefault();
     closeOverlay(commands);
     if (action === "quick-add") window.prefillOpenQuickAdd?.();
+    else if (action === "new-task") window.prefillNewTask?.();
     else if (action === "new-note") submitPost("/notes/quick", { kind: "note" });
     else if (action === "new-board") submitPost("/notes/quick", { kind: "board" });
     else if (action === "search") openSearch();
@@ -437,7 +438,10 @@ function setupKeyboard() {
       return;
     }
     if (modifier || event.altKey || isTyping(document.activeElement) || topOverlay()) return;
-    if (event.key === "q") {
+    if (event.key === "a") {
+      event.preventDefault();
+      window.prefillNewTask?.();
+    } else if (event.key === "q") {
       event.preventDefault();
       window.prefillOpenQuickAdd?.();
     } else if (event.key === "[") {
@@ -1071,6 +1075,7 @@ function contextItems(host) {
     const parent = host.dataset.taskParent;
     return [
       { label: "Edit task", icon: "edit", action: () => window.prefillOpenTask?.(id) },
+      !completed ? { label: "Add subtask", icon: "subdirectory_arrow_right", action: () => window.prefillNewTask?.({ parentId: id }) } : null,
       {
         label: completed ? "Reopen task" : "Complete task",
         icon: "check_circle",
@@ -1352,6 +1357,12 @@ function setupTaskEditor() {
   const form = $("#pf-task-form", dialog);
   const projectSelect = $("#pf-task-project", dialog);
   const sectionSelect = $("#pf-task-section", dialog);
+  const parentField = $("[data-task-parent-field]", dialog);
+  const parentSelect = $("#pf-task-parent", dialog);
+  const dialogTitle = $("#pf-task-dialog-title", dialog);
+  const submitButton = $("[data-task-submit]", dialog);
+  const deleteButton = $("[data-task-delete]", dialog);
+  const subtasksSection = $("[data-subtasks-section]", dialog);
   const parentBox = $("[data-task-parent]", dialog);
   const subtaskList = $("[data-subtask-list]", dialog);
   const subtaskProgress = $("[data-subtask-progress]", dialog);
@@ -1360,8 +1371,10 @@ function setupTaskEditor() {
   const subtaskSection = $("[data-subtask-section]", dialog);
   const subtaskAdd = $("[data-subtask-add]", dialog);
   let projects = [];
+  let parentTasks = [];
   let currentTask = null;
   let currentSubtasks = [];
+  let mode = "edit";
 
   const projectFor = (projectId) => projects.find((candidate) => candidate.id === projectId);
   const option = (value, label, selected = false) => {
@@ -1372,6 +1385,13 @@ function setupTaskEditor() {
     return node;
   };
 
+  const fillProjectSelect = (selected) => {
+    projectSelect.replaceChildren(option("", "Inbox · no project"));
+    for (const project of projects) {
+      projectSelect.appendChild(option(project.id, project.name, project.id === selected));
+    }
+  };
+
   const fillSections = (projectId, selected) => {
     sectionSelect.replaceChildren(option("", "No column"));
     const project = projectFor(projectId);
@@ -1379,6 +1399,30 @@ function setupTaskEditor() {
       sectionSelect.appendChild(option(section.id, section.name, section.id === selected));
     }
     sectionSelect.disabled = !project;
+  };
+
+  const fillParentSelect = (selected) => {
+    parentSelect.replaceChildren(option("", "None · top-level task"));
+    for (const parent of parentTasks) {
+      const suffix = parent.project_name ? ` · ${parent.project_name}` : "";
+      parentSelect.appendChild(option(parent.id, `${parent.title}${suffix}`, parent.id === selected));
+    }
+  };
+
+  const applyParentSelection = (parentId) => {
+    const parent = parentTasks.find((candidate) => candidate.id === parentId);
+    if (parent) {
+      projectSelect.value = parent.project_id || "";
+      fillSections(parent.project_id || "", parent.section_id || "");
+      projectSelect.disabled = true;
+      const focusInput = $("[data-task-focus]", dialog);
+      focusInput.checked = false;
+      focusInput.disabled = true;
+    } else if (mode === "create") {
+      projectSelect.disabled = false;
+      const focusInput = $("[data-task-focus]", dialog);
+      focusInput.disabled = false;
+    }
   };
 
   const fillSubtaskSections = (projectId, selected) => {
@@ -1551,6 +1595,7 @@ function setupTaskEditor() {
     fillSections(projectSelect.value, "");
     fillSubtaskSections(projectSelect.value, "");
   });
+  parentSelect.addEventListener("change", () => applyParentSelection(parentSelect.value));
 
   $$("[data-task-close]", dialog).forEach((node) =>
     node.addEventListener("click", () => closeOverlay(dialog)),
@@ -1608,10 +1653,16 @@ function setupTaskEditor() {
     if (!taskId) return;
     try {
       const data = await fetchJson(`/api/tasks/${taskId}`);
+      mode = "edit";
       currentTask = data.task;
       projects = data.projects || [];
       form.action = `/tasks/${taskId}/update`;
       $("[data-task-redirect]", dialog).value = currentLocation();
+      dialogTitle.textContent = "EDIT TASK";
+      parentField.hidden = true;
+      subtasksSection.hidden = false;
+      deleteButton.hidden = false;
+      submitButton.textContent = "Save task";
       $("#pf-task-title", dialog).value = currentTask.title || "";
       $("#pf-task-notes", dialog).value = currentTask.notes || "";
       $("#pf-task-due", dialog).value = currentTask.due_date || "";
@@ -1622,11 +1673,7 @@ function setupTaskEditor() {
       focusInput.disabled = Boolean(currentTask.parent_task_id);
       focusInput.title = currentTask.parent_task_id ? "Subtasks are not part of Top 3" : "";
 
-      projectSelect.replaceChildren();
-      projectSelect.appendChild(option("", "Inbox · no project"));
-      for (const project of projects) {
-        projectSelect.appendChild(option(project.id, project.name, project.id === currentTask.project_id));
-      }
+      fillProjectSelect(currentTask.project_id || "");
       projectSelect.disabled = Boolean(currentTask.parent_task_id);
       projectSelect.title = currentTask.parent_task_id ? "Subtasks inherit the parent project" : "";
       fillSections(currentTask.project_id || "", currentTask.section_id || "");
@@ -1638,7 +1685,68 @@ function setupTaskEditor() {
     }
   };
 
+  window.prefillNewTask = async (options = {}) => {
+    try {
+      const data = await fetchJson("/api/task-options");
+      mode = "create";
+      currentTask = null;
+      currentSubtasks = [];
+      projects = data.projects || [];
+      parentTasks = data.parents || [];
+      form.reset();
+      form.action = "/tasks";
+      $("[data-task-redirect]", dialog).value = currentLocation();
+      dialogTitle.textContent = "ADD TASK";
+      parentField.hidden = false;
+      subtasksSection.hidden = true;
+      deleteButton.hidden = true;
+      submitButton.textContent = "Create task";
+      fillProjectSelect(options.projectId || "");
+      fillSections(options.projectId || "", options.sectionId || "");
+      fillParentSelect(options.parentId || "");
+      fillSubtaskSections(options.projectId || "", options.sectionId || "");
+      $("#pf-task-due", dialog).value = options.dueDate || "";
+      $("#pf-task-priority", dialog).value = String(options.priority || 2);
+      $("#pf-task-labels", dialog).value = "";
+      $("#pf-task-notes", dialog).value = "";
+      const focusInput = $("[data-task-focus]", dialog);
+      focusInput.checked = Boolean(options.focus);
+      focusInput.disabled = false;
+      focusInput.title = "";
+      projectSelect.disabled = false;
+      projectSelect.title = "";
+      parentBox.hidden = true;
+      subtaskList.replaceChildren();
+      subtaskProgress.textContent = "";
+      if (options.parentId) {
+        applyParentSelection(options.parentId);
+      }
+      openOverlay(dialog);
+    } catch (error) {
+      toast(error.message || "Couldn't open the task composer.", { error: true });
+    }
+  };
+
   document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-open-task-composer]");
+    if (!button) return;
+    event.preventDefault();
+    window.prefillNewTask({
+      parentId: button.dataset.taskParent || "",
+      projectId: button.dataset.taskProject || "",
+      sectionId: button.dataset.taskSection || "",
+      dueDate: button.dataset.taskDue || "",
+      focus: button.dataset.taskFocus === "true",
+    });
+  });
+
+  document.addEventListener("click", (event) => {
+    const addSubtask = event.target.closest("[data-add-subtask]");
+    if (addSubtask) {
+      event.preventDefault();
+      window.prefillNewTask({ parentId: addSubtask.dataset.addSubtask });
+      return;
+    }
     const button = event.target.closest("[data-edit-task]");
     if (!button) return;
     event.preventDefault();

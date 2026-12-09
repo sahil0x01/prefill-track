@@ -325,18 +325,6 @@ pub async fn lock(
     Ok(())
 }
 
-pub fn excerpt(entry: &JournalEntry, limit: usize) -> String {
-    let text = crate::services::markdown::strip_html(&entry.body_html);
-    let cleaned = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if cleaned.chars().count() <= limit {
-        cleaned
-    } else {
-        let mut output: String = cleaned.chars().take(limit.saturating_sub(1)).collect();
-        output.push('…');
-        output
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -130,7 +130,7 @@ pub async fn activity(cx: &Cx) -> Result<impl View> {
             <div class="pf-content-main">
                 <div class="pf-page-head">
                     <div>
-                        <div class="pf-eyebrow">"Track / Record"</div>
+                        <div class="pf-eyebrow">"Home / Record"</div>
                         <h1 class="pf-page-title display">"Activity"</h1>
                         <p class="pf-page-sub">"A factual trail of what you actually did. Journal bodies never appear here."</p>
                     </div>

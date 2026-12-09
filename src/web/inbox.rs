@@ -109,7 +109,7 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
             <div class="pf-content-main">
                 <div class="pf-page-head">
                     <div>
-                        <div class="pf-eyebrow">"Track / Inbox"</div>
+                        <div class="pf-eyebrow">"Tasks / Inbox"</div>
                         <h1 class="pf-page-title display">"Inbox Triage"</h1>
                         <p class="pf-page-sub">
                             (format!(
@@ -120,8 +120,8 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                         </p>
                     </div>
                     <div class="pf-actions">
-                        <button class="pf-btn primary" type="button" data-open-quick-add="true">
-                            <span class="icon icon-sm">"add"</span>"Quick add"
+                        <button class="pf-btn primary" type="button" data-open-task-composer="true">
+                            <span class="icon icon-sm">"add"</span>"Add task"
                         </button>
                     </div>
                 </div>
@@ -161,9 +161,9 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
                         <div class="pf-empty page">
                             <span class="icon icon-lg muted">"inbox"</span>
                             <div class="pf-empty-title">"Inbox zero"</div>
-                            <p class="pf-empty-copy">"Nothing is waiting. New captures from Quick Add land here, and you decide what they become."</p>
+                            <p class="pf-empty-copy">"Nothing is waiting. New captures and tasks without a project land here until you file them."</p>
                             <div class="row">
-                                <button class="pf-btn" type="button" data-open-quick-add="true">"Quick add"</button>
+                                <button class="pf-btn" type="button" data-open-task-composer="true">"Add task"</button>
                                 <form method="post" action="/notes/quick">
                                     <input type="hidden" name="kind" value="note">
                                     <button class="pf-btn ghost" type="submit">"Write a note"</button>

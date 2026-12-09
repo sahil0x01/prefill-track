@@ -134,8 +134,11 @@ pub(crate) async fn command_palette(cx: &Cx) -> Result<impl View> {
                 </div>
                 <div class="pf-palette-list" data-palette-list="commands">
                     <div class="pf-palette-group">"Go"</div>
+                    <a class="pf-palette-item" href="/home" data-palette-item="commands" data-label="Go to Home">
+                        <span class="icon icon-sm">"home"</span><span>"Go to Home"</span>
+                    </a>
                     <a class="pf-palette-item" href="/" data-palette-item="commands" data-label="Go to Today">
-                        <span class="icon icon-sm">"today"</span><span>"Go to Today"</span><span class="shortcut pf-kbd">"g t"</span>
+                        <span class="icon icon-sm">"today"</span><span>"Tasks · Today"</span><span class="shortcut pf-kbd">"g t"</span>
                     </a>
                     <a class="pf-palette-item" href="/inbox" data-palette-item="commands" data-label="Open Inbox">
                         <span class="icon icon-sm">"inbox"</span><span>"Open Inbox"</span><span class="shortcut pf-kbd">"g i"</span>
@@ -147,8 +150,11 @@ pub(crate) async fn command_palette(cx: &Cx) -> Result<impl View> {
                         <span class="icon icon-sm">"menu_book"</span><span>"Open Journal"</span>
                     </a>
                     <div class="pf-palette-group">"Create"</div>
-                    <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="Quick add" data-action="quick-add">
-                        <span class="icon icon-sm">"add"</span><span>"Quick add"</span><span class="shortcut pf-kbd">"q"</span>
+                    <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="Add task" data-action="new-task">
+                        <span class="icon icon-sm">"add"</span><span>"Add task or subtask"</span><span class="shortcut pf-kbd">"a"</span>
+                    </button>
+                    <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="Quick capture" data-action="quick-add">
+                        <span class="icon icon-sm">"bolt"</span><span>"Quick capture"</span><span class="shortcut pf-kbd">"q"</span>
                     </button>
                     <button class="pf-palette-item" type="button" data-palette-item="commands" data-label="New note" data-action="new-note">
                         <span class="icon icon-sm">"description"</span><span>"New note"</span>

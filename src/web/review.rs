@@ -127,7 +127,7 @@ pub async fn review(cx: &Cx) -> Result<impl View> {
             <div class="pf-content-main">
                 <div class="pf-page-head">
                     <div>
-                        <div class="pf-eyebrow">"Track / Review"</div>
+                        <div class="pf-eyebrow">"Home / Review"</div>
                         <h1 class="pf-page-title display">"Weekly Review"</h1>
                         <p class="pf-page-sub">(format!("Week {} · {} – {}", week_number(week_start), fmt_long_date(week_start), fmt_long_date(week_end)))</p>
                     </div>

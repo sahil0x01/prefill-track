@@ -44,14 +44,6 @@ pub struct BookDisplay {
 }
 
 #[derive(Debug, Clone)]
-pub struct HabitDisplay {
-    pub habit: Habit,
-    pub done_today: bool,
-    pub minutes_today: Option<i32>,
-    pub streak: i64,
-}
-
-#[derive(Debug, Clone)]
 pub struct HeatCell {
     pub date: NaiveDate,
     pub count: i64,
@@ -82,21 +74,6 @@ pub fn heatmap_cells(
             }
         })
         .collect()
-}
-
-pub fn counts_by_local_day(
-    events: &[chrono::DateTime<chrono::Utc>],
-    timezone: &str,
-) -> HashMap<NaiveDate, i64> {
-    let tz = timezone.parse::<chrono_tz::Tz>().ok();
-    let mut counts = HashMap::new();
-    for event in events {
-        let date = tz
-            .map(|tz| event.with_timezone(&tz).date_naive())
-            .unwrap_or_else(|| event.date_naive());
-        *counts.entry(date).or_insert(0) += 1;
-    }
-    counts
 }
 
 #[component]
@@ -252,6 +229,11 @@ pub async fn task_row(
                     }
                 </div>
             </div>
+            if !task.completed {
+                <button class="pf-btn ghost icon-only sm" type="button" data-add-subtask=(task.id.to_string()) title="Add subtask" aria-label="Add subtask">
+                    <span class="icon icon-sm">"subdirectory_arrow_right"</span>
+                </button>
+            }
             <button class="pf-btn ghost icon-only sm" type="button" data-edit-task=(task.id.to_string()) title="Edit task" aria-label="Edit task">
                 <span class="icon icon-sm">"edit"</span>
             </button>
@@ -261,52 +243,6 @@ pub async fn task_row(
                     <span class=(if task.is_focus { "icon icon-sm accent" } else { "icon icon-sm" })>"star"</span>
                 </button>
             </form>
-        </div>
-    })
-}
-
-#[component]
-pub async fn habit_row(
-    cx: &Cx,
-    habit: HabitDisplay,
-    date: NaiveDate,
-    redirect: &str,
-    #[default(true)] show_timer: bool,
-) -> Result<impl View> {
-    let _ = cx;
-    let target = habit
-        .habit
-        .target_minutes
-        .map(|minutes| format!("{minutes}m"))
-        .unwrap_or_default();
-    Ok(view! {
-        <div class=(if habit.done_today { "pf-habit-row done" } else { "pf-habit-row" })>
-            <form method="post" action=(format!("/habits/{}/check", habit.habit.id))>
-                <input type="hidden" name="date" value=(date.format("%Y-%m-%d").to_string())>
-                <input type="hidden" name="redirect" value=(redirect)>
-                <button class=(if habit.done_today { "pf-check done" } else { "pf-check" }) type="submit" aria-label="Toggle habit" title="Toggle habit">
-                    <span class="icon icon-xs">"check"</span>
-                </button>
-            </form>
-            <div class="grow" style="min-width:0">
-                <a href=(format!("/habits/{}", habit.habit.id)) class="habit-name truncate" style="display:block">(habit.habit.name.as_str())</a>
-                <div class="pf-task-meta">
-                    if habit.streak > 1 {
-                        <span class="pf-streak">(format!("{} day streak", habit.streak))</span>
-                    }
-                    if let Some(minutes) = habit.minutes_today {
-                        <span>(format!("{minutes}m logged"))</span>
-                    }
-                    if !target.is_empty() {
-                        <span class="muted">"target "(target.as_str())</span>
-                    }
-                </div>
-            </div>
-            if show_timer {
-                <a href=(format!("/habits/{}", habit.habit.id)) class="pf-btn ghost icon-only sm" title="Open timer" aria-label="Open timer">
-                    <span class="icon icon-sm">"timer"</span>
-                </a>
-            }
         </div>
     })
 }

@@ -30,11 +30,14 @@ path_param!(task_id: Uuid else not_found);
 #[derive(Debug, Deserialize)]
 pub struct CreateTaskForm {
     pub title: String,
+    pub notes: Option<String>,
     pub due_date: Option<String>,
     pub project_id: Option<String>,
     pub section_id: Option<String>,
+    pub parent_task_id: Option<String>,
     pub priority: Option<i16>,
     pub note_id: Option<String>,
+    pub labels: Option<String>,
     pub is_focus: Option<String>,
     pub redirect: Option<String>,
 }
@@ -99,6 +102,15 @@ struct ParentTask {
     project_id: Option<Uuid>,
     section_id: Option<Uuid>,
     priority: i16,
+}
+
+#[derive(Debug, FromRow)]
+struct ParentOption {
+    id: Uuid,
+    title: String,
+    project_id: Option<Uuid>,
+    project_name: Option<String>,
+    section_id: Option<Uuid>,
 }
 
 #[derive(Debug, FromRow)]
@@ -203,13 +215,50 @@ pub async fn create_task(cx: &Cx, Form(form): Form<CreateTaskForm>) -> Result<Se
             Some("Write a task title."),
         )));
     }
-    let (project_id, section_id) = validate_project(
-        pool,
-        user.id,
-        parse_uuid(form.project_id.as_deref()),
-        parse_uuid(form.section_id.as_deref()),
-    )
-    .await?;
+    let parent_id = parse_uuid(form.parent_task_id.as_deref());
+    let parent: Option<ParentTask> = if let Some(parent_id) = parent_id {
+        sqlx::query_as(
+            "SELECT title, completed, project_id, section_id, priority
+             FROM tasks WHERE id=$1 AND user_id=$2",
+        )
+        .bind(parent_id)
+        .bind(user.id)
+        .fetch_optional(pool)
+        .await?
+    } else {
+        None
+    };
+    if parent_id.is_some() && parent.is_none() {
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("That parent task no longer exists."),
+        )));
+    }
+    if parent.as_ref().is_some_and(|task| task.completed) {
+        return Ok(see_other(flash_url(
+            &redirect,
+            None,
+            Some("Reopen the parent task before adding subtasks."),
+        )));
+    }
+    let (project_id, section_id) = if let Some(parent) = &parent {
+        validate_project(
+            pool,
+            user.id,
+            parent.project_id,
+            parse_uuid(form.section_id.as_deref()).or(parent.section_id),
+        )
+        .await?
+    } else {
+        validate_project(
+            pool,
+            user.id,
+            parse_uuid(form.project_id.as_deref()),
+            parse_uuid(form.section_id.as_deref()),
+        )
+        .await?
+    };
     let note_id = if let Some(note_id) = parse_uuid(form.note_id.as_deref()) {
         sqlx::query_scalar::<_, Uuid>("SELECT id FROM notes WHERE id = $1 AND user_id = $2")
             .bind(note_id)
@@ -220,31 +269,53 @@ pub async fn create_task(cx: &Cx, Form(form): Form<CreateTaskForm>) -> Result<Se
         None
     };
     let due = parse_date(form.due_date.as_deref());
+    let labels = crate::services::notes::comma_list(form.labels.as_deref().unwrap_or(""));
+    let notes = form
+        .notes
+        .unwrap_or_default()
+        .chars()
+        .take(5000)
+        .collect::<String>();
+    let is_focus = parent.is_none() && form.is_focus.as_deref() == Some("true");
     let task_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO tasks (user_id, project_id, section_id, note_id, title, priority, due_date, is_focus)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+        "INSERT INTO tasks
+            (user_id, parent_task_id, project_id, section_id, note_id, title, notes,
+             priority, due_date, labels, is_focus)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
     )
     .bind(user.id)
+    .bind(parent_id)
     .bind(project_id)
     .bind(section_id)
     .bind(note_id)
     .bind(&title)
+    .bind(&notes)
     .bind(form.priority.unwrap_or(2).clamp(1, 4))
     .bind(due)
-    .bind(form.is_focus.as_deref() == Some("true"))
+    .bind(&labels)
+    .bind(is_focus)
     .fetch_one(pool)
     .await?;
+    let (kind, message) = if parent_id.is_some() {
+        ("subtask", "Subtask added.")
+    } else {
+        ("task", "Task added.")
+    };
     log_activity(
         pool,
         user.id,
         "task",
-        "Added a task",
+        if parent_id.is_some() {
+            "Added a subtask"
+        } else {
+            "Added a task"
+        },
         &title,
-        Some("task"),
+        Some(kind),
         Some(task_id),
     )
     .await;
-    Ok(see_other(flash_url(&redirect, Some("Task added."), None)))
+    Ok(see_other(flash_url(&redirect, Some(message), None)))
 }
 
 #[route(POST "/(app)/tasks/{task_id}/toggle")]
@@ -555,7 +626,7 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
     let user = current(cx);
     let focus = query_value(cx, "focus").is_some();
     let tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
-        "{TASK_SELECT} WHERE t.user_id=$1 AND t.parent_task_id IS NULL
+        "{TASK_SELECT} WHERE t.user_id=$1
          ORDER BY t.completed, t.due_date NULLS LAST, t.priority, t.sort_order"
     ))
     .bind(user.id)
@@ -604,8 +675,8 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
         <div class="pf-content-grid">
             <div class="pf-content-main">
                 <div class="pf-page-head">
-                    <div><div class="pf-eyebrow">"Track / Tasks"</div><h1 class="pf-page-title display">"Tasks"</h1><p class="pf-page-sub">"Every open task in one list. Today is the shortlist; this is the whole board."</p></div>
-                    <div class="pf-actions"><a class="pf-btn ghost" href="/"><span class="icon icon-sm">"today"</span>"Today"</a><button class="pf-btn primary" type="button" data-open-quick-add="true"><span class="icon icon-sm">"add"</span>"Quick add"</button></div>
+                    <div><div class="pf-eyebrow">"Tasks / All tasks"</div><h1 class="pf-page-title display">"Tasks"</h1><p class="pf-page-sub">"Every open task in one list. Today is the shortlist; this is the whole board."</p></div>
+                    <div class="pf-actions"><a class="pf-btn ghost" href="/"><span class="icon icon-sm">"today"</span>"Today"</a><button class="pf-btn primary" type="button" data-open-task-composer="true"><span class="icon icon-sm">"add"</span>"Add task"</button></div>
                 </div>
 
                 <form method="post" action="/tasks" class="pf-create-row" style="max-width:none;margin-bottom:16px">
@@ -698,6 +769,65 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
             </aside>
         </div>
     })
+}
+
+#[route(GET "/(app)/api/task-options")]
+pub async fn task_options(cx: &Cx) -> Result<Json<Value>> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let projects: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT id, name, color FROM projects WHERE user_id=$1 AND status='active'
+         ORDER BY sort_order, lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let sections: Vec<(Uuid, Uuid, String)> = sqlx::query_as(
+        "SELECT id, project_id, name FROM project_sections
+         WHERE project_id IN (SELECT id FROM projects WHERE user_id=$1)
+         ORDER BY sort_order, lower(name)",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    let projects: Vec<Value> = projects
+        .into_iter()
+        .map(|(id, name, color)| {
+            json!({
+                "id": id,
+                "name": name,
+                "color": color,
+                "sections": sections
+                    .iter()
+                    .filter(|(_, project_id, _)| *project_id == id)
+                    .map(|(section_id, _, section_name)| json!({ "id": section_id, "name": section_name }))
+                    .collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let parents: Vec<ParentOption> = sqlx::query_as(
+        "SELECT t.id, t.title, t.project_id, p.name AS project_name, t.section_id
+         FROM tasks t LEFT JOIN projects p ON p.id=t.project_id
+         WHERE t.user_id=$1 AND NOT t.completed
+         ORDER BY p.name NULLS LAST, lower(t.title)
+         LIMIT 500",
+    )
+    .bind(user.id)
+    .fetch_all(pool)
+    .await?;
+    Ok(Json(json!({
+        "projects": projects,
+        "parents": parents
+            .into_iter()
+            .map(|parent| json!({
+                "id": parent.id,
+                "title": parent.title,
+                "project_id": parent.project_id,
+                "project_name": parent.project_name,
+                "section_id": parent.section_id,
+            }))
+            .collect::<Vec<_>>(),
+    })))
 }
 
 #[route(GET "/(app)/api/tasks/{task_id}")]

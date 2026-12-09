@@ -67,6 +67,7 @@ code=$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/")
 req GET /login "" 200 "Sign in to prefill"
 req POST /signup "email=$EMAIL&password=$PASS" 303
 req GET / "" 200 "Today"
+req GET /home "" 200 "Home"
 req POST /tasks "title=Smoke+task&priority=1&is_focus=true" 303
 req POST /tasks "title=Second+task&priority=2" 303
 req GET /tasks "" 200 "Smoke task"

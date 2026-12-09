@@ -4,6 +4,7 @@ pub mod data;
 pub mod graph;
 pub mod habits;
 pub mod health;
+pub mod home;
 pub mod ideas;
 pub mod inbox;
 pub mod journal;

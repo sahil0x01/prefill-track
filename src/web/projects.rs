@@ -184,7 +184,7 @@ pub async fn projects(cx: &Cx) -> Result<impl View> {
             <div class="pf-content-main">
                 <div class="pf-page-head">
                     <div>
-                        <div class="pf-eyebrow">"Track / Projects"</div>
+                        <div class="pf-eyebrow">"Tasks / Projects"</div>
                         <h1 class="pf-page-title display">"Projects"</h1>
                         <p class="pf-page-sub">"Every project keeps its own list and board. Areas group the work without hiding it."</p>
                     </div>
@@ -848,8 +848,8 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                             <a href=(format!("/projects/{}?view=list", record.id)) class=(if !board { "active" } else { "" })>"List"</a>
                             <a href=(format!("/projects/{}?view=board", record.id)) class=(if board { "active" } else { "" })>"Board"</a>
                         </div>
-                        <button class="pf-btn primary" type="button" data-open-quick-add="true">
-                            <span class="icon icon-sm">"add"</span>"Quick add"
+                        <button class="pf-btn primary" type="button" data-open-task-composer="true" data-task-project=(record.id.to_string())>
+                            <span class="icon icon-sm">"add"</span>"Add task"
                         </button>
                     </div>
                 </div>

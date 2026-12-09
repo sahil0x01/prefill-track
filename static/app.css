@@ -215,6 +215,9 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 }
 .pf-sidebar-head .sub { color: var(--pf-text-muted); font-size: 10px; letter-spacing: .03em; }
 .pf-sidebar-group { display: flex; flex-direction: column; gap: 2px; }
+.pf-home-quick { display: flex; flex-direction: column; gap: 3px; }
+.pf-home-quick form { display: flex; }
+.pf-home-quick .pf-btn { width: 100%; justify-content: flex-start; }
 .pf-sidebar-label { padding: 0 8px; color: var(--pf-text-muted); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
 .pf-nav { display: flex; flex-direction: column; gap: 1px; }
 .pf-nav-link {
@@ -322,6 +325,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .pf-btn.lg { min-height: 36px; padding: 8px 14px; font-size: 12px; }
 .pf-btn.icon-only { width: 28px; min-height: 28px; padding: 0; }
 .pf-btn.icon-only.sm { width: 24px; min-height: 24px; }
+.pf-btn.wide { width: 100%; justify-content: flex-start; }
 .pf-btn[disabled], .pf-btn.is-disabled { opacity: .45; cursor: not-allowed; }
 .pf-btn.loading::after { content: "…"; }
 .pf-kbd {

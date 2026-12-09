@@ -169,6 +169,8 @@ pub struct ShellData {
     pub habits_count: i64,
     pub reading_count: i64,
     pub ideas_count: i64,
+    pub open_tasks_count: i64,
+    pub today_tasks_count: i64,
     pub projects: Vec<ProjectNav>,
     pub areas: Vec<Area>,
     pub folders: Vec<crate::models::Folder>,
@@ -184,14 +186,17 @@ pub struct ShellData {
 impl ShellData {
     pub async fn load(cx: &Cx, user: &User) -> Result<Self> {
         let pool = pool(cx);
-        let (inbox_count, notes_count, boards_count, habits_count, reading_count, ideas_count): (
-            i64,
-            i64,
-            i64,
-            i64,
-            i64,
-            i64,
-        ) = sqlx::query_as(
+        let today = today_for(user);
+        let (
+            inbox_count,
+            notes_count,
+            boards_count,
+            habits_count,
+            reading_count,
+            ideas_count,
+            open_tasks_count,
+            today_tasks_count,
+        ): (i64, i64, i64, i64, i64, i64, i64, i64) = sqlx::query_as(
             "SELECT
                 (SELECT count(*) FROM inbox_items WHERE user_id = $1 AND status = 'open')
                   + (SELECT count(*) FROM tasks WHERE user_id = $1 AND parent_task_id IS NULL AND project_id IS NULL AND NOT completed),
@@ -199,9 +204,13 @@ impl ShellData {
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind = 'board'),
                 (SELECT count(*) FROM habits WHERE user_id = $1 AND active),
                 (SELECT count(*) FROM books WHERE user_id = $1 AND status = 'reading'),
-                (SELECT count(*) FROM ideas WHERE user_id = $1 AND status = 'active')",
+                (SELECT count(*) FROM ideas WHERE user_id = $1 AND status = 'active'),
+                (SELECT count(*) FROM tasks WHERE user_id = $1 AND NOT completed),
+                (SELECT count(*) FROM tasks WHERE user_id = $1 AND NOT completed
+                    AND (is_focus OR due_date <= $2))",
         )
         .bind(user.id)
+        .bind(today)
         .fetch_one(pool)
         .await?;
 
@@ -284,6 +293,8 @@ impl ShellData {
             habits_count,
             reading_count,
             ideas_count,
+            open_tasks_count,
+            today_tasks_count,
             projects,
             areas,
             folders,
@@ -293,7 +304,7 @@ impl ShellData {
             journal_recent,
             default_journal_id: user.default_journal_id,
             saved_searches,
-            today: today_for(user),
+            today,
         })
     }
 }
@@ -303,18 +314,22 @@ pub fn path(cx: &Cx) -> &str {
 }
 
 pub fn section(path: &str) -> &'static str {
-    if path == "/" {
-        "home"
-    } else if path.starts_with("/inbox")
+    if path == "/"
+        || path.starts_with("/tasks")
+        || path.starts_with("/inbox")
         || path.starts_with("/projects")
+    {
+        "tasks"
+    } else if path == "/home"
         || path.starts_with("/habits")
         || path.starts_with("/library")
         || path.starts_with("/books")
         || path.starts_with("/ideas")
+        || path.starts_with("/activity")
         || path.starts_with("/record")
         || path.starts_with("/review")
     {
-        "track"
+        "home"
     } else if path.starts_with("/notes")
         || path.starts_with("/templates")
         || path.starts_with("/files")
@@ -336,17 +351,19 @@ pub fn section(path: &str) -> &'static str {
 pub fn breadcrumb(path: &str) -> (&'static str, String) {
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
     match parts.as_slice() {
-        [] => ("Track", "Today".into()),
-        ["inbox", ..] => ("Track", "Inbox".into()),
-        ["projects"] => ("Track", "Projects".into()),
-        ["projects", _] => ("Track", "Project".into()),
-        ["habits"] => ("Track", "Habits".into()),
-        ["habits", _] => ("Track", "Habit".into()),
-        ["library"] => ("Track", "Library".into()),
-        ["books", _] => ("Track", "Book".into()),
-        ["ideas"] => ("Track", "Ideas".into()),
-        ["record"] => ("Track", "Record".into()),
-        ["review"] => ("Track", "Weekly review".into()),
+        [] => ("Tasks", "Today".into()),
+        ["home"] => ("Home", "Overview".into()),
+        ["tasks"] => ("Tasks", "All tasks".into()),
+        ["inbox", ..] => ("Tasks", "Inbox".into()),
+        ["projects"] => ("Tasks", "Projects".into()),
+        ["projects", _] => ("Tasks", "Project".into()),
+        ["habits"] => ("Home", "Habits".into()),
+        ["habits", _] => ("Home", "Habit".into()),
+        ["library"] => ("Home", "Library".into()),
+        ["books", _] => ("Home", "Book".into()),
+        ["ideas"] => ("Home", "Ideas".into()),
+        ["record"] => ("Home", "Record".into()),
+        ["review"] => ("Home", "Weekly review".into()),
         ["notes"] => ("Notes", "Vault".into()),
         ["notes", "new"] => ("Notes", "New note".into()),
         ["notes", _] => ("Notes", "Note".into()),
@@ -359,10 +376,10 @@ pub fn breadcrumb(path: &str) -> (&'static str, String) {
         ["journal", "entry", ..] => ("Journal", "Entry".into()),
         ["journal", _] => ("Journal", "Journal".into()),
         ["settings"] => ("Settings", "Settings".into()),
-        ["files"] => ("Settings", "Files".into()),
+        ["files"] => ("Notes", "Files".into()),
         ["boards"] => ("Notes", "Whiteboards".into()),
         ["boards", _] => ("Notes", "Board".into()),
-        ["activity"] => ("Track", "Activity".into()),
+        ["activity"] => ("Home", "Activity".into()),
         _ => ("prefill", "Not found".into()),
     }
 }
@@ -430,26 +447,97 @@ async fn rail_link(
 }
 
 #[component]
-async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl View> {
+async fn home_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl View> {
+    let _ = cx;
+    let journal_entries: i64 = data
+        .journals
+        .iter()
+        .map(|journal| journal.entry_count)
+        .sum();
     Ok(view! {
         <div class="pf-sidebar-group">
             <div class="pf-sidebar-head">
-                <span>"TRACK"</span>
+                <span>"HOME"</span>
                 <span class="sub">(format!("W{} · {}", week_number(data.today), data.today.format("%Y")))</span>
             </div>
-            <nav class="pf-nav" aria-label="Track">
-                nav_link(href: "/", icon: "today", label: "Today", count: None, active: path == "/")
-                nav_link(href: "/inbox", icon: "inbox", label: "Inbox", count: Some(data.inbox_count), active: path.starts_with("/inbox"))
+            <div class="pf-home-quick">
+                <button class="pf-btn sm primary" type="button" data-open-task-composer="true">
+                    <span class="icon icon-sm">"add"</span>"Add task"
+                </button>
+                <form method="post" action="/notes/quick">
+                    <input type="hidden" name="kind" value="note">
+                    <button class="pf-btn ghost sm" type="submit"><span class="icon icon-sm">"description"</span>"New note"</button>
+                </form>
+                <a class="pf-btn ghost sm" href="/journal/today"><span class="icon icon-sm">"edit_note"</span>"Write today"</a>
+            </div>
+        </div>
+        <div class="pf-sidebar-group">
+            <div class="pf-sidebar-label">"Overview"</div>
+            <nav class="pf-nav" aria-label="Overview">
+                nav_link(href: "/home", icon: "home", label: "Home", count: None, active: path == "/home")
                 nav_link(href: "/activity", icon: "history", label: "Record", count: None, active: path.starts_with("/activity"))
                 nav_link(href: "/review", icon: "calendar_view_week", label: "Weekly review", count: None, active: path.starts_with("/review"))
             </nav>
         </div>
         <div class="pf-sidebar-group">
+            <div class="pf-sidebar-label">"Tasks"</div>
+            <nav class="pf-nav" aria-label="Tasks">
+                nav_link(href: "/", icon: "today", label: "Today", count: Some(data.today_tasks_count), active: path == "/")
+                nav_link(href: "/inbox", icon: "inbox", label: "Inbox", count: Some(data.inbox_count), active: path.starts_with("/inbox"))
+                nav_link(href: "/tasks", icon: "checklist", label: "All tasks", count: Some(data.open_tasks_count), active: path.starts_with("/tasks"))
+                nav_link(href: "/projects", icon: "folder_open", label: "Projects", count: Some(data.projects.len() as i64), active: path == "/projects")
+            </nav>
+        </div>
+        <div class="pf-sidebar-group">
+            <div class="pf-sidebar-label">"Notes & writing"</div>
+            <nav class="pf-nav" aria-label="Notes and writing">
+                nav_link(href: "/notes", icon: "description", label: "Notes", count: Some(data.notes_count), active: path.starts_with("/notes") || path.starts_with("/templates") || path.starts_with("/files"))
+                nav_link(href: "/journal/timeline", icon: "menu_book", label: "Journal", count: Some(journal_entries), active: path.starts_with("/journal"))
+                nav_link(href: "/library", icon: "book_2", label: "Library", count: Some(data.reading_count), active: path.starts_with("/library") || path.starts_with("/books"))
+                nav_link(href: "/files", icon: "folder_copy", label: "Files", count: None, active: path.starts_with("/files"))
+            </nav>
+        </div>
+        <div class="pf-sidebar-group">
+            <div class="pf-sidebar-label">"Life"</div>
+            <nav class="pf-nav" aria-label="Life">
+                nav_link(href: "/habits", icon: "check_box", label: "Habits", count: Some(data.habits_count), active: path.starts_with("/habits"))
+                nav_link(href: "/ideas", icon: "lightbulb", label: "Ideas", count: Some(data.ideas_count), active: path.starts_with("/ideas"))
+            </nav>
+        </div>
+        <div class="pf-sidebar-group">
+            <div class="pf-sidebar-label">"Shortcuts"</div>
+            <div class="pf-shortcut-grid">
+                <span>"Add task"</span><span class="pf-kbd">"a"</span>
+                <span>"Search"</span><span class="pf-kbd">"⌘K"</span>
+                <span>"Quick switcher"</span><span class="pf-kbd">"⌘O"</span>
+            </div>
+        </div>
+    })
+}
+
+#[component]
+async fn task_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl View> {
+    let _ = cx;
+    Ok(view! {
+        <div class="pf-sidebar-group">
+            <div class="pf-sidebar-head">
+                <span>"TASKS"</span>
+                <button class="pf-btn ghost icon-only sm" type="button" data-open-task-composer="true" title="Add task · a" aria-label="Add task">
+                    <span class="icon icon-sm">"add"</span>
+                </button>
+            </div>
+            <nav class="pf-nav" aria-label="Tasks">
+                nav_link(href: "/", icon: "today", label: "Today", count: Some(data.today_tasks_count), active: path == "/")
+                nav_link(href: "/inbox", icon: "inbox", label: "Inbox", count: Some(data.inbox_count), active: path.starts_with("/inbox"))
+                nav_link(href: "/tasks", icon: "checklist", label: "All tasks", count: Some(data.open_tasks_count), active: path.starts_with("/tasks"))
+                nav_link(href: "/projects", icon: "folder_open", label: "Projects", count: Some(data.projects.len() as i64), active: path == "/projects")
+            </nav>
+        </div>
+        <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Projects"</div>
             <nav class="pf-nav" aria-label="Projects">
-                nav_link(href: "/projects", icon: "folder_open", label: "All projects", count: Some(data.projects.len() as i64), active: path == "/projects")
                 if data.areas.is_empty() && data.projects.is_empty() {
-                    <div class="pf-empty-mini">"No areas yet. Create an area on the Projects page."</div>
+                    <div class="pf-empty-mini">"No projects yet. Create one and add the first task."</div>
                 }
                 for area in &data.areas {
                     <div class="pf-nav-link" style="min-height:24px;color:#a3a3a3" data-context="area" data-area-id=(area.id.to_string()) data-area-name=(area.name.clone()) data-area-color=(area.color.clone())>
@@ -495,19 +583,11 @@ async fn track_sidebar(cx: &Cx, data: &ShellData, path: &str) -> Result<impl Vie
             </nav>
         </div>
         <div class="pf-sidebar-group">
-            <div class="pf-sidebar-label">"Life"</div>
-            <nav class="pf-nav" aria-label="Life">
-                nav_link(href: "/habits", icon: "check_box", label: "Habits", count: Some(data.habits_count), active: path.starts_with("/habits"))
-                nav_link(href: "/library", icon: "book_2", label: "Library", count: Some(data.reading_count), active: path.starts_with("/library") || path.starts_with("/books"))
-                nav_link(href: "/ideas", icon: "lightbulb", label: "Ideas", count: Some(data.ideas_count), active: path.starts_with("/ideas"))
-            </nav>
-        </div>
-        <div class="pf-sidebar-group">
             <div class="pf-sidebar-label">"Shortcuts"</div>
             <div class="pf-shortcut-grid">
+                <span>"Add task"</span><span class="pf-kbd">"a"</span>
                 <span>"Search"</span><span class="pf-kbd">"⌘K"</span>
                 <span>"Quick switcher"</span><span class="pf-kbd">"⌘O"</span>
-                <span>"Quick add"</span><span class="pf-kbd">"q"</span>
             </div>
         </div>
     })
@@ -796,19 +876,24 @@ pub async fn sidebar(cx: &Cx, data: &ShellData) -> Result<impl View> {
     Ok(view! {
         <aside class="pf-sidebar" id="pf-sidebar" aria-label="Workspace sidebar" data-context=(if section == "notes" { "notes-sidebar" } else { "" })>
             match section {
+                "home" => home_sidebar(data: data, path: path),
                 "notes" => notes_sidebar(data: data, path: path),
                 "journal" => journal_sidebar(data: data, path: path),
                 "search" => search_sidebar(data: data, path: path),
                 "graph" => graph_sidebar(data: data, path: path),
                 "settings" => settings_sidebar(_data: data, path: path),
-                _ => track_sidebar(data: data, path: path),
+                _ => task_sidebar(data: data, path: path),
             }
         </aside>
     })
 }
 
 fn nav_icon_for(path: &str) -> &'static str {
-    if path.starts_with("/notes") || path.starts_with("/templates") {
+    if path == "/home" {
+        "home"
+    } else if path == "/" || path.starts_with("/tasks") {
+        "checklist"
+    } else if path.starts_with("/notes") || path.starts_with("/templates") {
         "description"
     } else if path.starts_with("/journal") {
         "menu_book"
@@ -911,6 +996,12 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                     <label for="pf-task-notes">"Notes"</label>
                                     <textarea class="pf-textarea" id="pf-task-notes" name="notes" rows="3" maxlength="5000" placeholder="Context, links, next step…"></textarea>
                                 </div>
+                                <div class="pf-field" data-task-parent-field="true" hidden="true">
+                                    <label for="pf-task-parent">"Parent task"</label>
+                                    <select class="pf-select" id="pf-task-parent" name="parent_task_id">
+                                        <option value="">"None · top-level task"</option>
+                                    </select>
+                                </div>
                                 <div class="pf-grid-2" style="gap:10px">
                                     <div class="pf-field">
                                         <label for="pf-task-project">"Project"</label>
@@ -969,7 +1060,7 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                 <span class="muted">"Enter saves · Esc closes"</span>
                                 <div class="row" style="gap:6px">
                                     <button class="pf-btn" type="button" data-task-close="true">"Cancel"</button>
-                                    <button class="pf-btn primary" type="submit">"Save task"</button>
+                                    <button class="pf-btn primary" type="submit" data-task-submit="true">"Save task"</button>
                                 </div>
                             </div>
                         </form>
@@ -993,9 +1084,9 @@ pub async fn ribbon(cx: &Cx, data: &ShellData) -> Result<impl View> {
     Ok(view! {
         <nav class="pf-ribbon" aria-label="Workspace">
             <div class="pf-rail">
-                <a href="/" class="pf-rail-logo" title="prefill" aria-label="prefill home">"p_"</a>
-                rail_link(href: "/", icon: "home", label: "Home", active: path == "/")
-                rail_link(href: "/inbox", icon: "checklist", label: "Track", active: section == "track")
+                <a href="/home" class="pf-rail-logo" title="prefill" aria-label="prefill home">"p_"</a>
+                rail_link(href: "/home", icon: "home", label: "Home", active: section == "home")
+                rail_link(href: "/", icon: "checklist", label: "Tasks", active: section == "tasks")
                 rail_link(href: "/notes", icon: "description", label: "Notes", active: section == "notes")
                 rail_link(href: "/journal", icon: "menu_book", label: "Journal", active: section == "journal")
                 rail_link(href: "/search", icon: "search", label: "Search", active: section == "search")
@@ -1062,10 +1153,10 @@ pub async fn topbar(cx: &Cx, data: &ShellData) -> Result<impl View> {
                     <span>"Search…"</span>
                     <span class="pf-kbd">"⌘K"</span>
                 </button>
-                <button class="pf-btn sm" type="button" data-open-quick-add="true" title="Quick add · q">
+                <button class="pf-btn sm" type="button" data-open-task-composer="true" title="Add task · a">
                     <span class="icon icon-sm">"add"</span>
-                    <span class="pf-quick-label">"Quick add"</span>
-                    <span class="pf-kbd">"q"</span>
+                    <span class="pf-quick-label">"Add task"</span>
+                    <span class="pf-kbd">"a"</span>
                 </button>
                 <button class="pf-btn ghost icon-only sm" type="button" data-toggle-context="true" title="Show details · [" aria-label="Toggle details">
                     <span class="icon">"right_panel_open"</span>
