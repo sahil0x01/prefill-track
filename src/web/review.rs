@@ -50,7 +50,8 @@ pub async fn review(cx: &Cx) -> Result<impl View> {
             .fetch_optional(pool)
             .await?;
     let completed_tasks: Vec<(String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT title, completed_at FROM tasks WHERE user_id=$1 AND completed
+        "SELECT title, completed_at FROM tasks
+         WHERE user_id=$1 AND parent_task_id IS NULL AND completed
          AND completed_at::date BETWEEN $2 AND $3 ORDER BY completed_at DESC",
     )
     .bind(user.id)
@@ -59,7 +60,8 @@ pub async fn review(cx: &Cx) -> Result<impl View> {
     .fetch_all(pool)
     .await?;
     let open_tasks: Vec<(String, Option<NaiveDate>)> = sqlx::query_as(
-        "SELECT title, due_date FROM tasks WHERE user_id=$1 AND NOT completed
+        "SELECT title, due_date FROM tasks
+         WHERE user_id=$1 AND parent_task_id IS NULL AND NOT completed
          ORDER BY due_date NULLS LAST, priority LIMIT 12",
     )
     .bind(user.id)

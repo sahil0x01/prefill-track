@@ -419,6 +419,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--p
 .pf-task-row { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border-bottom: var(--pf-hairline); min-height: 38px; }
 .pf-task-row:last-child { border-bottom: 0; }
 .pf-task-row:hover { background: #0d0d0d; }
+.pf-task-row.subtask { padding-left: 28px; }
 .pf-task-row.done .task-title { color: var(--pf-text-muted); text-decoration: line-through; text-decoration-color: #525252; }
 .pf-task-row.overdue { border-left: 2px solid var(--pf-danger); }
 .pf-task-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
@@ -1163,8 +1164,27 @@ body.pf-auth { min-height: 100dvh; overflow-y: auto; display: flex; flex-directi
 .pf-context-menu .pf-context-sep { height: 1px; background: var(--pf-border); margin: 4px 0; }
 .pf-context-item .icon { color: inherit; }
 
-.pf-dialog.task-editor { width: 560px; }
+.pf-dialog.task-editor { width: 620px; }
 .pf-dialog.task-editor .pf-dialog-body { min-height: 0; }
+.pf-subtask-parent { display: flex; }
+.pf-subtask-list { display: flex; flex-direction: column; gap: 4px; }
+.pf-subtask-row { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border: var(--pf-hairline); background: var(--pf-bg); }
+.pf-subtask-row.done { opacity: .72; }
+.pf-subtask-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pf-subtask-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pf-subtask-title { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--pf-text); text-align: left; font-size: 12px; line-height: 18px; padding: 0; cursor: pointer; }
+.pf-subtask-title:hover { color: var(--pf-accent); text-decoration: underline; text-underline-offset: 3px; }
+.pf-subtask-row.done .pf-subtask-title { color: var(--pf-text-muted); text-decoration: line-through; text-decoration-color: var(--pf-border-strong); }
+.pf-subtask-meta { display: flex; gap: 8px; color: var(--pf-text-muted); font-size: 10px; }
+.pf-subtask-status { width: auto; min-height: 24px; font-size: 10px; padding: 2px 20px 2px 6px; }
+.pf-subtask-delete { opacity: .35; }
+.pf-subtask-row:hover .pf-subtask-delete, .pf-subtask-row:focus-within .pf-subtask-delete { opacity: 1; }
+.pf-subtask-composer { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pf-subtask-composer .pf-input { min-height: 26px; font-size: 11px; }
+.pf-subtask-composer [data-subtask-title] { flex: 1; min-width: 140px; }
+.pf-subtask-composer [data-subtask-due] { width: 128px; }
+.pf-subtask-composer [data-subtask-section] { width: auto; min-width: 110px; }
+.pf-subtask-empty { padding: 8px; border: 1px dashed var(--pf-border); color: var(--pf-text-muted); font-size: 11px; }
 
 .pf-book-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pf-note-side .pf-context-section .pf-btn.wide { width: 100%; }

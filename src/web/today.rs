@@ -34,7 +34,7 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
 
     let tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
         "{TASK_SELECT}
-         WHERE t.user_id = $1 AND NOT t.completed AND (t.is_focus OR t.due_date <= $2)
+         WHERE t.user_id = $1 AND t.parent_task_id IS NULL AND NOT t.completed AND (t.is_focus OR t.due_date <= $2)
          ORDER BY t.is_focus DESC, t.due_date NULLS LAST, t.priority, t.created_at
          LIMIT 12"
     ))
@@ -50,9 +50,9 @@ pub async fn today(cx: &Cx) -> Result<impl View> {
         sqlx::query_as(
             "SELECT
                (SELECT count(*) FROM inbox_items WHERE user_id=$1 AND status='open')
-                 + (SELECT count(*) FROM tasks WHERE user_id=$1 AND project_id IS NULL AND NOT completed),
-               (SELECT count(*) FROM tasks WHERE user_id=$1 AND NOT completed),
-               (SELECT count(*) FROM tasks WHERE user_id=$1 AND completed AND completed_at >= $2),
+                 + (SELECT count(*) FROM tasks WHERE user_id=$1 AND parent_task_id IS NULL AND project_id IS NULL AND NOT completed),
+               (SELECT count(*) FROM tasks WHERE user_id=$1 AND parent_task_id IS NULL AND NOT completed),
+               (SELECT count(*) FROM tasks WHERE user_id=$1 AND parent_task_id IS NULL AND completed AND completed_at >= $2),
                (SELECT COALESCE(sum(delta),0)::bigint FROM book_progress WHERE user_id=$1 AND logged_on >= $2),
                (SELECT count(*) FROM notes WHERE user_id=$1 AND updated_at::date >= $2 AND kind != 'board')",
         )

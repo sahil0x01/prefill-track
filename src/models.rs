@@ -82,6 +82,7 @@ pub struct Note {
 #[derive(Debug, Clone, FromRow)]
 pub struct Task {
     pub project_id: Option<Uuid>,
+    pub parent_task_id: Option<Uuid>,
     pub title: String,
     pub notes: String,
     pub priority: i16,

@@ -80,7 +80,8 @@ pub async fn inbox(cx: &Cx) -> Result<impl View> {
     .fetch_all(pool)
     .await?;
     let unfiled_tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
-        "{TASK_SELECT} WHERE t.user_id=$1 AND t.project_id IS NULL AND NOT t.completed
+        "{TASK_SELECT} WHERE t.user_id=$1 AND t.parent_task_id IS NULL
+         AND t.project_id IS NULL AND NOT t.completed
          ORDER BY t.is_focus DESC, t.priority, t.created_at"
     ))
     .bind(user.id)

@@ -7,7 +7,7 @@ The product is built from the 26 designs in `stitch_prefill_personal_workspace/`
 ## What is in the box
 
 - **Auth** — email/password with Argon2id, database sessions, forgot/reset password (single-use hashed tokens, rate-limited), sign-out of other sessions.
-- **Today / Tasks / Inbox / Projects** — focus list, quick capture, triage into task, note or idea, project list and kanban board with sections and areas.
+- **Today / Tasks / Inbox / Projects** — focus list, quick capture, triage into task, note or idea, project list and kanban board with sections and areas, plus nested subtasks with their own due dates, priorities and column status.
 - **Habits** — weekly grid, per-habit streaks, 20/26-week heatmaps, minute logs and a local focus timer.
 - **Library** — books, reading sessions, progress, ratings, reviews and a linked reading note.
 - **Ideas, Activity, Weekly review** — an idea shelf with promotion, a factual activity index, and a weekly review assembled from real records.

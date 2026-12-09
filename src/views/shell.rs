@@ -194,7 +194,7 @@ impl ShellData {
         ) = sqlx::query_as(
             "SELECT
                 (SELECT count(*) FROM inbox_items WHERE user_id = $1 AND status = 'open')
-                  + (SELECT count(*) FROM tasks WHERE user_id = $1 AND project_id IS NULL AND NOT completed),
+                  + (SELECT count(*) FROM tasks WHERE user_id = $1 AND parent_task_id IS NULL AND project_id IS NULL AND NOT completed),
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind IN ('note','template')),
                 (SELECT count(*) FROM notes WHERE user_id = $1 AND kind = 'board'),
                 (SELECT count(*) FROM habits WHERE user_id = $1 AND active),
@@ -902,6 +902,7 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                         <form method="post" id="pf-task-form">
                             <input type="hidden" name="redirect" value="true" data-task-redirect="true">
                             <div class="pf-dialog-body stack" style="gap:10px">
+                                <div data-task-parent="true" hidden="true"></div>
                                 <div class="pf-field">
                                     <label for="pf-task-title">"Task"</label>
                                     <input class="pf-input" id="pf-task-title" name="title" required="true" maxlength="500" autocomplete="off">
@@ -944,6 +945,20 @@ pub async fn app_layout(cx: &Cx, slot: Slot<'_>) -> Result<impl View> {
                                     </div>
                                 </div>
                                 <label class="pf-checkline"><input type="checkbox" name="is_focus" value="true" data-task-focus="true">" Add to Top 3"</label>
+                                <div class="pf-divider"></div>
+                                <div class="pf-field" data-subtasks-section="true">
+                                    <div class="row between">
+                                        <label>"Subtasks"</label>
+                                        <span class="tiny muted" data-subtask-progress="true"></span>
+                                    </div>
+                                    <div class="pf-subtask-list" data-subtask-list="true"></div>
+                                    <div class="pf-subtask-composer">
+                                        <input class="pf-input" data-subtask-title="true" placeholder="Add a subtask…" maxlength="500" autocomplete="off" aria-label="Subtask title">
+                                        <input class="pf-input" type="date" data-subtask-due="true" aria-label="Subtask due date">
+                                        <select class="pf-select" data-subtask-section="true" aria-label="Subtask status"></select>
+                                        <button class="pf-btn sm" type="button" data-subtask-add="true">"Add"</button>
+                                    </div>
+                                </div>
                                 <div class="pf-divider"></div>
                                 <div class="row between">
                                     <span class="hint">"Saving updates this task everywhere it appears."</span>

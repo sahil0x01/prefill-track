@@ -30,6 +30,10 @@ pub struct TaskDisplay {
     pub labels: Vec<String>,
     pub note_id: Option<Uuid>,
     pub section_id: Option<Uuid>,
+    pub parent_task_id: Option<Uuid>,
+    pub parent_title: Option<String>,
+    pub subtask_count: i64,
+    pub subtask_done: i64,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -178,6 +182,9 @@ pub async fn task_row(
     if task.completed {
         classes.push_str(" done");
     }
+    if task.parent_task_id.is_some() {
+        classes.push_str(" subtask");
+    }
     let today = today_for(crate::auth::current(cx));
     let overdue = task
         .due_date
@@ -196,6 +203,7 @@ pub async fn task_row(
             data-task-completed=(if task.completed { "true" } else { "false" })
             data-task-focus=(if task.is_focus { "true" } else { "false" })
             data-task-project=(task.project_id.map(|id| id.to_string()).unwrap_or_default())
+            data-task-parent=(task.parent_task_id.map(|id| id.to_string()).unwrap_or_default())
             data-task-redirect=(redirect)
         >
             <form method="post" action=(format!("/tasks/{}/toggle", task.id))>
@@ -209,6 +217,12 @@ pub async fn task_row(
                     <button class="task-title task-open truncate" type="button" data-edit-task=(task.id.to_string()) title="Edit task">(task.title.as_str())</button>
                     if task.is_focus && !task.completed {
                         <span class="pf-badge accent">"focus"</span>
+                    }
+                    if task.subtask_count > 0 {
+                        <span class="pf-badge" title="Subtasks completed">(format!("{}/{}", task.subtask_done, task.subtask_count))</span>
+                    }
+                    if task.parent_task_id.is_some() {
+                        <span class="pf-badge" title=(task.parent_title.clone().unwrap_or_else(|| "Parent task".to_owned()))>"subtask"</span>
                     }
                 </div>
                 <div class="pf-task-meta">

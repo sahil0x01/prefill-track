@@ -1068,6 +1068,7 @@ function contextItems(host) {
     const completed = host.dataset.taskCompleted === "true";
     const focused = host.dataset.taskFocus === "true";
     const project = host.dataset.taskProject;
+    const parent = host.dataset.taskParent;
     return [
       { label: "Edit task", icon: "edit", action: () => window.prefillOpenTask?.(id) },
       {
@@ -1075,18 +1076,20 @@ function contextItems(host) {
         icon: "check_circle",
         action: () => submitPost(`/tasks/${id}/toggle`, { redirect }),
       },
-      {
-        label: focused ? "Remove from Top 3" : "Add to Top 3",
-        icon: "star",
-        action: () => submitPost(`/tasks/${id}/focus`, { redirect }),
-      },
+      parent
+        ? { label: "Open parent task", icon: "subdirectory_arrow_left", action: () => window.prefillOpenTask?.(parent) }
+        : {
+            label: focused ? "Remove from Top 3" : "Add to Top 3",
+            icon: "star",
+            action: () => submitPost(`/tasks/${id}/focus`, { redirect }),
+          },
       project ? { label: "Open project", icon: "folder_open", href: `/projects/${project}` } : null,
       { separator: true },
       {
         label: "Delete task",
         icon: "delete",
         danger: true,
-        action: () => confirmAction("Delete this task?", "Delete task", () => submitPost(`/tasks/${id}/delete`, { redirect })),
+        action: () => confirmAction(parent ? "Delete this subtask?" : "Delete this task?", "Delete task", () => submitPost(`/tasks/${id}/delete`, { redirect })),
       },
     ];
   }
@@ -1349,27 +1352,205 @@ function setupTaskEditor() {
   const form = $("#pf-task-form", dialog);
   const projectSelect = $("#pf-task-project", dialog);
   const sectionSelect = $("#pf-task-section", dialog);
+  const parentBox = $("[data-task-parent]", dialog);
+  const subtaskList = $("[data-subtask-list]", dialog);
+  const subtaskProgress = $("[data-subtask-progress]", dialog);
+  const subtaskTitle = $("[data-subtask-title]", dialog);
+  const subtaskDue = $("[data-subtask-due]", dialog);
+  const subtaskSection = $("[data-subtask-section]", dialog);
+  const subtaskAdd = $("[data-subtask-add]", dialog);
   let projects = [];
   let currentTask = null;
+  let currentSubtasks = [];
+
+  const projectFor = (projectId) => projects.find((candidate) => candidate.id === projectId);
+  const option = (value, label, selected = false) => {
+    const node = document.createElement("option");
+    node.value = value;
+    node.textContent = label;
+    node.selected = selected;
+    return node;
+  };
 
   const fillSections = (projectId, selected) => {
-    sectionSelect.replaceChildren();
-    const none = document.createElement("option");
-    none.value = "";
-    none.textContent = "No column";
-    sectionSelect.appendChild(none);
-    const project = projects.find((candidate) => candidate.id === projectId);
+    sectionSelect.replaceChildren(option("", "No column"));
+    const project = projectFor(projectId);
     for (const section of project?.sections || []) {
-      const option = document.createElement("option");
-      option.value = section.id;
-      option.textContent = section.name;
-      if (section.id === selected) option.selected = true;
-      sectionSelect.appendChild(option);
+      sectionSelect.appendChild(option(section.id, section.name, section.id === selected));
     }
     sectionSelect.disabled = !project;
   };
 
-  projectSelect.addEventListener("change", () => fillSections(projectSelect.value, ""));
+  const fillSubtaskSections = (projectId, selected) => {
+    subtaskSection.replaceChildren();
+    const project = projectFor(projectId);
+    const sections = project?.sections || [];
+    if (!sections.length) {
+      subtaskSection.appendChild(option("", "No column", true));
+      subtaskSection.disabled = true;
+      return;
+    }
+    subtaskSection.disabled = false;
+    const chosen = sections.some((section) => section.id === selected) ? selected : sections[0].id;
+    for (const section of sections) {
+      subtaskSection.appendChild(option(section.id, section.name, section.id === chosen));
+    }
+  };
+
+  const postTaskAction = async (url, fields = {}) => {
+    await fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      redirect: "manual",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(fields),
+    });
+  };
+
+  const renderParent = (task) => {
+    parentBox.replaceChildren();
+    if (!task?.parent_task_id || !task.parent_title) {
+      parentBox.hidden = true;
+      return;
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "pf-btn ghost sm";
+    button.innerHTML = '<span class="icon icon-xs">arrow_back</span>';
+    const label = document.createElement("span");
+    label.className = "truncate";
+    label.textContent = `Back to ${task.parent_title}`;
+    button.appendChild(label);
+    button.addEventListener("click", () => window.prefillOpenTask?.(task.parent_task_id));
+    parentBox.replaceChildren(button);
+    parentBox.hidden = false;
+  };
+
+  const renderSubtasks = (task, subtasks) => {
+    currentSubtasks = subtasks || [];
+    subtaskList.replaceChildren();
+    const done = currentSubtasks.filter((subtask) => subtask.completed).length;
+    subtaskProgress.textContent = currentSubtasks.length
+      ? `${done} of ${currentSubtasks.length} done`
+      : "No subtasks yet";
+    const project = projectFor(task.project_id);
+    const sections = project?.sections || [];
+    const locked = Boolean(task.completed);
+    subtaskTitle.disabled = locked;
+    subtaskDue.disabled = locked;
+    subtaskAdd.disabled = locked;
+    subtaskTitle.placeholder = locked ? "Reopen the task to add subtasks" : "Add a subtask…";
+    fillSubtaskSections(task.project_id, task.section_id || sections[0]?.id || "");
+    subtaskSection.disabled = locked || !sections.length;
+
+    if (!currentSubtasks.length) {
+      const empty = document.createElement("div");
+      empty.className = "pf-subtask-empty";
+      empty.textContent = locked
+        ? "This task is completed. Reopen it to add subtasks."
+        : "Break this task into smaller steps.";
+      subtaskList.appendChild(empty);
+      return;
+    }
+
+    for (const subtask of currentSubtasks) {
+      const row = document.createElement("div");
+      row.className = `pf-subtask-row${subtask.completed ? " done" : ""}`;
+      row.dataset.subtaskId = subtask.id;
+
+      const check = document.createElement("button");
+      check.type = "button";
+      check.className = subtask.completed ? "pf-check done" : "pf-check";
+      check.setAttribute("aria-label", subtask.completed ? "Reopen subtask" : "Complete subtask");
+      check.title = "Toggle complete";
+      check.innerHTML = '<span class="icon icon-xs">check</span>';
+      check.addEventListener("click", async () => {
+        await postTaskAction(`/tasks/${subtask.id}/toggle`, { redirect: currentLocation() });
+        await refreshSubtasks();
+      });
+
+      const title = document.createElement("button");
+      title.type = "button";
+      title.className = "pf-subtask-title";
+      title.textContent = subtask.title;
+      title.title = "Edit subtask";
+      title.addEventListener("click", () => window.prefillOpenTask?.(subtask.id));
+
+      const meta = document.createElement("div");
+      meta.className = "pf-subtask-meta";
+      if (subtask.due_date) {
+        const due = document.createElement("span");
+        due.textContent = subtask.due_date;
+        meta.appendChild(due);
+      }
+
+      let status;
+      if (subtask.completed) {
+        status = document.createElement("span");
+        status.className = "pf-badge success";
+        status.textContent = "done";
+      } else if (sections.length) {
+        status = document.createElement("select");
+        status.className = "pf-select pf-subtask-status";
+        status.setAttribute("aria-label", "Subtask status");
+        for (const section of sections) {
+          status.appendChild(option(section.id, section.name, section.id === subtask.section_id));
+        }
+        status.addEventListener("change", async () => {
+          await postTaskAction(`/tasks/${subtask.id}/move`, {
+            section_id: status.value,
+            redirect: currentLocation(),
+          });
+          await refreshSubtasks();
+        });
+      } else {
+        status = document.createElement("span");
+        status.className = "tiny muted";
+        status.textContent = subtask.section_name || "No column";
+      }
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "pf-btn ghost icon-only sm pf-subtask-delete";
+      remove.setAttribute("aria-label", "Delete subtask");
+      remove.title = "Delete subtask";
+      remove.innerHTML = '<span class="icon icon-xs danger">delete</span>';
+      remove.addEventListener("click", () => {
+        confirmAction(`Delete “${subtask.title}”?`, "Delete subtask", async () => {
+          await postTaskAction(`/tasks/${subtask.id}/delete`, { redirect: currentLocation() });
+          await refreshSubtasks();
+          toast("Subtask deleted.");
+        });
+      });
+
+      const body = document.createElement("div");
+      body.className = "pf-subtask-body";
+      const top = document.createElement("div");
+      top.className = "pf-subtask-top";
+      top.append(title, status, remove);
+      body.append(top, meta);
+      row.append(check, body);
+      subtaskList.appendChild(row);
+    }
+  };
+
+  async function refreshSubtasks() {
+    if (!currentTask) return;
+    try {
+      const data = await fetchJson(`/api/tasks/${currentTask.id}`);
+      currentTask = data.task;
+      projects = data.projects || projects;
+      renderParent(currentTask);
+      renderSubtasks(currentTask, data.subtasks || []);
+    } catch (error) {
+      toast(error.message || "Couldn't refresh subtasks.", { error: true });
+    }
+  }
+
+  projectSelect.addEventListener("change", () => {
+    fillSections(projectSelect.value, "");
+    fillSubtaskSections(projectSelect.value, "");
+  });
 
   $$("[data-task-close]", dialog).forEach((node) =>
     node.addEventListener("click", () => closeOverlay(dialog)),
@@ -1380,9 +1561,47 @@ function setupTaskEditor() {
   form.addEventListener("submit", () => setSaveState("saving", "saving task…"));
   $("[data-task-delete]", dialog)?.addEventListener("click", () => {
     if (!currentTask) return;
-    confirmAction("Delete this task?", "Delete task", () => {
+    const message = currentSubtasks.length
+      ? "Delete this task and all of its subtasks?"
+      : "Delete this task?";
+    confirmAction(message, "Delete task", () => {
       submitPost(`/tasks/${currentTask.id}/delete`, { redirect: currentLocation() });
     });
+  });
+
+  subtaskAdd.addEventListener("click", async () => {
+    if (!currentTask || currentTask.completed) return;
+    const title = subtaskTitle.value.trim();
+    if (!title) {
+      subtaskTitle.focus();
+      return;
+    }
+    subtaskAdd.disabled = true;
+    try {
+      await fetchJson(`/api/tasks/${currentTask.id}/subtasks`, {
+        method: "POST",
+        body: JSON.stringify({
+          title,
+          due_date: subtaskDue.value || null,
+          section_id: subtaskSection.value || null,
+        }),
+      });
+      subtaskTitle.value = "";
+      subtaskDue.value = "";
+      await refreshSubtasks();
+      toast("Subtask added.");
+      subtaskTitle.focus();
+    } catch (error) {
+      toast(error.message || "Couldn't add the subtask.", { error: true });
+    } finally {
+      subtaskAdd.disabled = Boolean(currentTask?.completed);
+    }
+  });
+  subtaskTitle.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      subtaskAdd.click();
+    }
   });
 
   window.prefillOpenTask = async (taskId) => {
@@ -1398,21 +1617,21 @@ function setupTaskEditor() {
       $("#pf-task-due", dialog).value = currentTask.due_date || "";
       $("#pf-task-priority", dialog).value = String(currentTask.priority || 2);
       $("#pf-task-labels", dialog).value = (currentTask.labels || []).join(", ");
-      $("[data-task-focus]", dialog).checked = Boolean(currentTask.is_focus);
+      const focusInput = $("[data-task-focus]", dialog);
+      focusInput.checked = Boolean(currentTask.is_focus);
+      focusInput.disabled = Boolean(currentTask.parent_task_id);
+      focusInput.title = currentTask.parent_task_id ? "Subtasks are not part of Top 3" : "";
 
       projectSelect.replaceChildren();
-      const inbox = document.createElement("option");
-      inbox.value = "";
-      inbox.textContent = "Inbox · no project";
-      projectSelect.appendChild(inbox);
+      projectSelect.appendChild(option("", "Inbox · no project"));
       for (const project of projects) {
-        const option = document.createElement("option");
-        option.value = project.id;
-        option.textContent = project.name;
-        if (project.id === currentTask.project_id) option.selected = true;
-        projectSelect.appendChild(option);
+        projectSelect.appendChild(option(project.id, project.name, project.id === currentTask.project_id));
       }
+      projectSelect.disabled = Boolean(currentTask.parent_task_id);
+      projectSelect.title = currentTask.parent_task_id ? "Subtasks inherit the parent project" : "";
       fillSections(currentTask.project_id || "", currentTask.section_id || "");
+      renderParent(currentTask);
+      renderSubtasks(currentTask, data.subtasks || []);
       openOverlay(dialog);
     } catch (error) {
       toast(error.message || "Couldn't open this task.", { error: true });

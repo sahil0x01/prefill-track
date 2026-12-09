@@ -78,7 +78,7 @@ pub async fn search(
 
     let tasks: Vec<(Uuid, String, String, String, bool)> = sqlx::query_as(
         "SELECT id, title, notes, COALESCE(project_id::text, ''), completed FROM tasks
-         WHERE user_id=$1 AND (title ILIKE $2 OR notes ILIKE $2)
+         WHERE user_id=$1 AND parent_task_id IS NULL AND (title ILIKE $2 OR notes ILIKE $2)
          ORDER BY completed, due_date NULLS LAST LIMIT $3",
     )
     .bind(user_id)

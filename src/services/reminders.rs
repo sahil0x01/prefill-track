@@ -46,7 +46,7 @@ async fn run_once(state: &AppState) -> Result<(), sqlx::Error> {
             continue;
         }
         let open_tasks: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM tasks WHERE user_id=$1 AND NOT completed
+            "SELECT count(*) FROM tasks WHERE user_id=$1 AND parent_task_id IS NULL AND NOT completed
              AND (due_date IS NULL OR due_date <= $2)",
         )
         .bind(user_id)

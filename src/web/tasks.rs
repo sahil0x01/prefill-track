@@ -81,6 +81,43 @@ struct TaskEditRow {
     labels: Vec<String>,
     project_id: Option<Uuid>,
     section_id: Option<Uuid>,
+    parent_task_id: Option<Uuid>,
+}
+
+#[derive(Debug, FromRow)]
+struct TaskEditState {
+    completed: bool,
+    project_id: Option<Uuid>,
+    pre_completion_section_id: Option<Uuid>,
+    parent_task_id: Option<Uuid>,
+}
+
+#[derive(Debug, FromRow)]
+struct ParentTask {
+    title: String,
+    completed: bool,
+    project_id: Option<Uuid>,
+    section_id: Option<Uuid>,
+    priority: i16,
+}
+
+#[derive(Debug, FromRow)]
+struct SubtaskRow {
+    id: Uuid,
+    title: String,
+    completed: bool,
+    due_date: Option<NaiveDate>,
+    priority: i16,
+    section_id: Option<Uuid>,
+    section_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SubtaskPayload {
+    pub title: String,
+    pub due_date: Option<String>,
+    pub section_id: Option<String>,
+    pub priority: Option<i16>,
 }
 
 fn parse_date(value: Option<&str>) -> Option<NaiveDate> {
@@ -98,9 +135,15 @@ fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
 pub const TASK_SELECT: &str =
     "SELECT t.id, t.title, t.priority, t.due_date, t.completed, t.is_focus,
             t.project_id, p.name AS project_name, p.color AS project_color,
-            t.labels, t.note_id, t.section_id
+            t.labels, t.note_id, t.section_id,
+            t.parent_task_id, parent.title AS parent_title,
+            (SELECT count(*) FROM tasks st
+             WHERE st.parent_task_id = t.id AND st.user_id = t.user_id) AS subtask_count,
+            (SELECT count(*) FROM tasks st
+             WHERE st.parent_task_id = t.id AND st.user_id = t.user_id AND st.completed) AS subtask_done
      FROM tasks t
-     LEFT JOIN projects p ON p.id = t.project_id";
+     LEFT JOIN projects p ON p.id = t.project_id
+     LEFT JOIN tasks parent ON parent.id = t.parent_task_id";
 
 pub(crate) async fn validate_project(
     pool: &sqlx::PgPool,
@@ -210,50 +253,86 @@ pub async fn toggle_task(cx: &Cx, Form(form): Form<ToggleTaskForm>) -> Result<Se
     let user = current(cx);
     let id = *task_id(cx).map_err(|_| topcoat::router::error::not_found())?;
     let redirect = safe_return(form.redirect.as_deref(), "/");
-    let row: Option<(String, bool)> = sqlx::query_as(
-        "UPDATE tasks t SET
-            completed = NOT t.completed,
-            completed_at = CASE WHEN t.completed THEN NULL ELSE now() END,
-            pre_completion_section_id = CASE WHEN t.completed THEN NULL ELSE t.section_id END,
-            section_id = CASE
-                WHEN t.completed THEN COALESCE(
-                    t.pre_completion_section_id,
-                    (SELECT s.id FROM project_sections s
-                     WHERE s.project_id = t.project_id AND NOT s.is_done
-                     ORDER BY s.sort_order, lower(s.name) LIMIT 1),
-                    t.section_id
-                )
-                ELSE COALESCE(
-                    (SELECT s.id FROM project_sections s
-                     WHERE s.project_id = t.project_id AND s.is_done
-                     ORDER BY s.sort_order, lower(s.name) LIMIT 1),
-                    t.section_id
-                )
-            END,
-            updated_at = now()
-         WHERE t.id = $1 AND t.user_id = $2
-         RETURNING t.title, t.completed",
-    )
-    .bind(id)
-    .bind(user.id)
-    .fetch_optional(pool)
-    .await?;
-    if let Some((title, completed)) = row {
-        log_activity(
-            pool,
-            user.id,
-            if completed { "done" } else { "reopen" },
-            if completed {
-                "Completed a task"
-            } else {
-                "Reopened a task"
-            },
-            &title,
-            Some("task"),
-            Some(id),
+    let current: Option<(String, bool)> =
+        sqlx::query_as("SELECT title, completed FROM tasks WHERE id=$1 AND user_id=$2")
+            .bind(id)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?;
+    let Some((title, completed)) = current else {
+        return Ok(see_other(redirect));
+    };
+    let next = !completed;
+    if next {
+        sqlx::query(
+            "WITH RECURSIVE subtree AS (
+                 SELECT id FROM tasks WHERE id=$1 AND user_id=$2
+                 UNION ALL
+                 SELECT t.id FROM tasks t
+                 JOIN subtree s ON t.parent_task_id = s.id
+                 WHERE t.user_id=$2
+             )
+             UPDATE tasks t SET
+                 completed = TRUE,
+                 completed_at = COALESCE(t.completed_at, now()),
+                 pre_completion_section_id = CASE
+                     WHEN t.completed THEN t.pre_completion_section_id ELSE t.section_id
+                 END,
+                 section_id = COALESCE(
+                     (SELECT s.id FROM project_sections s
+                      WHERE s.project_id = t.project_id AND s.is_done
+                      ORDER BY s.sort_order, lower(s.name) LIMIT 1),
+                     t.section_id
+                 ),
+                 updated_at = now()
+             WHERE t.id IN (SELECT id FROM subtree) AND NOT t.completed",
         )
-        .await;
+        .bind(id)
+        .bind(user.id)
+        .execute(pool)
+        .await?;
+    } else {
+        sqlx::query(
+            "WITH RECURSIVE subtree AS (
+                 SELECT id FROM tasks WHERE id=$1 AND user_id=$2
+                 UNION ALL
+                 SELECT t.id FROM tasks t
+                 JOIN subtree s ON t.parent_task_id = s.id
+                 WHERE t.user_id=$2
+             )
+             UPDATE tasks t SET
+                 completed = FALSE,
+                 completed_at = NULL,
+                 section_id = COALESCE(
+                     t.pre_completion_section_id,
+                     (SELECT s.id FROM project_sections s
+                      WHERE s.project_id = t.project_id AND NOT s.is_done
+                      ORDER BY s.sort_order, lower(s.name) LIMIT 1),
+                     t.section_id
+                 ),
+                 pre_completion_section_id = NULL,
+                 updated_at = now()
+             WHERE t.id IN (SELECT id FROM subtree) AND t.completed",
+        )
+        .bind(id)
+        .bind(user.id)
+        .execute(pool)
+        .await?;
     }
+    log_activity(
+        pool,
+        user.id,
+        if next { "done" } else { "reopen" },
+        if next {
+            "Completed a task"
+        } else {
+            "Reopened a task"
+        },
+        &title,
+        Some("task"),
+        Some(id),
+    )
+    .await;
     Ok(see_other(redirect))
 }
 
@@ -271,7 +350,8 @@ pub async fn toggle_focus(cx: &Cx, Form(form): Form<ToggleTaskForm>) -> Result<S
             .await?;
     if current_focus == Some(false) {
         let count: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM tasks WHERE user_id = $1 AND is_focus AND NOT completed",
+            "SELECT count(*) FROM tasks
+             WHERE user_id = $1 AND parent_task_id IS NULL AND is_focus AND NOT completed",
         )
         .bind(user.id)
         .fetch_one(pool)
@@ -306,25 +386,34 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
             Some("Write a task title."),
         )));
     }
-    let existing: Option<(bool, Option<Uuid>, Option<Uuid>)> = sqlx::query_as(
-        "SELECT completed, project_id, pre_completion_section_id
+    let existing: Option<TaskEditState> = sqlx::query_as(
+        "SELECT completed, project_id, pre_completion_section_id, parent_task_id
          FROM tasks WHERE id=$1 AND user_id=$2",
     )
     .bind(id)
     .bind(user.id)
     .fetch_optional(pool)
     .await?;
-    let Some((completed, old_project_id, old_pre_completion)) = existing else {
+    let Some(existing) = existing else {
         return Ok(see_other(flash_url(
             &redirect,
             None,
             Some("Task not found."),
         )));
     };
+    let completed = existing.completed;
+    let old_project_id = existing.project_id;
+    let old_pre_completion = existing.pre_completion_section_id;
+    let parent_task_id = existing.parent_task_id;
+    let requested_project = if parent_task_id.is_some() {
+        old_project_id
+    } else {
+        parse_uuid(form.project_id.as_deref())
+    };
     let (project_id, mut section_id) = validate_project(
         pool,
         user.id,
-        parse_uuid(form.project_id.as_deref()),
+        requested_project,
         parse_uuid(form.section_id.as_deref()),
     )
     .await?;
@@ -386,6 +475,59 @@ pub async fn update_task(cx: &Cx, Form(form): Form<UpdateTaskForm>) -> Result<Se
     .bind(pre_completion_section_id)
     .execute(pool)
     .await?;
+    if parent_task_id.is_none() && project_id != old_project_id {
+        if let Some(project_id) = project_id {
+            sqlx::query(
+                "WITH RECURSIVE subtree AS (
+                     SELECT id FROM tasks WHERE parent_task_id=$1 AND user_id=$2
+                     UNION ALL
+                     SELECT t.id FROM tasks t
+                     JOIN subtree s ON t.parent_task_id = s.id
+                     WHERE t.user_id=$2
+                 )
+                 UPDATE tasks t SET
+                     project_id=$3,
+                     section_id = CASE WHEN t.completed THEN
+                         (SELECT s.id FROM project_sections s
+                          WHERE s.project_id=$3 AND s.is_done
+                          ORDER BY s.sort_order, lower(s.name) LIMIT 1)
+                     ELSE
+                         (SELECT s.id FROM project_sections s
+                          WHERE s.project_id=$3 AND NOT s.is_done
+                          ORDER BY s.sort_order, lower(s.name) LIMIT 1)
+                     END,
+                     pre_completion_section_id = CASE WHEN t.completed THEN
+                         (SELECT s.id FROM project_sections s
+                          WHERE s.project_id=$3 AND NOT s.is_done
+                          ORDER BY s.sort_order, lower(s.name) LIMIT 1)
+                     ELSE NULL END,
+                     updated_at=now()
+                 WHERE t.id IN (SELECT id FROM subtree)",
+            )
+            .bind(id)
+            .bind(user.id)
+            .bind(project_id)
+            .execute(pool)
+            .await?;
+        } else {
+            sqlx::query(
+                "WITH RECURSIVE subtree AS (
+                     SELECT id FROM tasks WHERE parent_task_id=$1 AND user_id=$2
+                     UNION ALL
+                     SELECT t.id FROM tasks t
+                     JOIN subtree s ON t.parent_task_id = s.id
+                     WHERE t.user_id=$2
+                 )
+                 UPDATE tasks t SET project_id=NULL, section_id=NULL,
+                     pre_completion_section_id=NULL, updated_at=now()
+                 WHERE t.id IN (SELECT id FROM subtree)",
+            )
+            .bind(id)
+            .bind(user.id)
+            .execute(pool)
+            .await?;
+        }
+    }
     Ok(see_other(flash_url(&redirect, Some("Task updated."), None)))
 }
 
@@ -413,7 +555,8 @@ pub async fn tasks_page(cx: &Cx) -> Result<impl View> {
     let user = current(cx);
     let focus = query_value(cx, "focus").is_some();
     let tasks: Vec<TaskDisplay> = sqlx::query_as(&format!(
-        "{TASK_SELECT} WHERE t.user_id=$1 ORDER BY t.completed, t.due_date NULLS LAST, t.priority, t.sort_order"
+        "{TASK_SELECT} WHERE t.user_id=$1 AND t.parent_task_id IS NULL
+         ORDER BY t.completed, t.due_date NULLS LAST, t.priority, t.sort_order"
     ))
     .bind(user.id)
     .fetch_all(pool)
@@ -563,7 +706,7 @@ pub async fn task_json(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
     let user = current(cx);
     let row: Option<TaskEditRow> = sqlx::query_as(
         "SELECT id, title, notes, priority, due_date, completed, is_focus, labels,
-                project_id, section_id
+                project_id, section_id, parent_task_id
          FROM tasks WHERE id=$1 AND user_id=$2",
     )
     .bind(task_id(cx)?)
@@ -575,6 +718,27 @@ pub async fn task_json(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
             StatusCode::NOT_FOUND,
             Json(json!({ "error": "Task not found." })),
         ));
+    };
+    let subtasks: Vec<SubtaskRow> = sqlx::query_as(
+        "SELECT t.id, t.title, t.completed, t.due_date, t.priority, t.section_id,
+                s.name AS section_name
+         FROM tasks t
+         LEFT JOIN project_sections s ON s.id = t.section_id
+         WHERE t.user_id=$1 AND t.parent_task_id=$2
+         ORDER BY t.completed, t.sort_order, t.created_at",
+    )
+    .bind(user.id)
+    .bind(task.id)
+    .fetch_all(pool)
+    .await?;
+    let parent: Option<(Uuid, String)> = if let Some(parent_id) = task.parent_task_id {
+        sqlx::query_as("SELECT id, title FROM tasks WHERE id=$1 AND user_id=$2")
+            .bind(parent_id)
+            .bind(user.id)
+            .fetch_optional(pool)
+            .await?
+    } else {
+        None
     };
     let projects: Vec<(Uuid, String, String)> = sqlx::query_as(
         "SELECT id, name, color FROM projects WHERE user_id=$1 AND status='active'
@@ -620,9 +784,99 @@ pub async fn task_json(cx: &Cx) -> Result<(StatusCode, Json<Value>)> {
                 "labels": task.labels,
                 "project_id": task.project_id,
                 "section_id": task.section_id,
+                "parent_task_id": task.parent_task_id,
+                "parent_title": parent.as_ref().map(|(_, title)| title.clone()),
             },
+            "subtasks": subtasks
+                .into_iter()
+                .map(|subtask| {
+                    json!({
+                        "id": subtask.id,
+                        "title": subtask.title,
+                        "completed": subtask.completed,
+                        "due_date": subtask.due_date.map(|date| date.format("%Y-%m-%d").to_string()),
+                        "priority": subtask.priority,
+                        "section_id": subtask.section_id,
+                        "section_name": subtask.section_name,
+                    })
+                })
+                .collect::<Vec<_>>(),
             "projects": projects,
         })),
+    ))
+}
+
+#[route(POST "/(app)/api/tasks/{task_id}/subtasks")]
+pub async fn create_subtask(
+    cx: &Cx,
+    Json(payload): Json<SubtaskPayload>,
+) -> Result<(StatusCode, Json<Value>)> {
+    let pool = pool(cx);
+    let user = current(cx);
+    let parent: Option<ParentTask> = sqlx::query_as(
+        "SELECT title, completed, project_id, section_id, priority
+         FROM tasks WHERE id=$1 AND user_id=$2",
+    )
+    .bind(task_id(cx)?)
+    .bind(user.id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(parent) = parent else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "Parent task not found." })),
+        ));
+    };
+    let ParentTask {
+        title: parent_title,
+        completed,
+        project_id,
+        section_id: parent_section,
+        priority: parent_priority,
+    } = parent;
+    if completed {
+        return Ok((
+            StatusCode::CONFLICT,
+            Json(json!({ "error": "Reopen the parent task before adding subtasks." })),
+        ));
+    }
+    let title = payload.title.trim().chars().take(500).collect::<String>();
+    if title.is_empty() {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "Write a subtask title." })),
+        ));
+    }
+    let requested_section = parse_uuid(payload.section_id.as_deref()).or(parent_section);
+    let (project_id, section_id) =
+        validate_project(pool, user.id, project_id, requested_section).await?;
+    let subtask_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO tasks
+            (user_id, parent_task_id, project_id, section_id, title, priority, due_date)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
+    )
+    .bind(user.id)
+    .bind(task_id(cx)?)
+    .bind(project_id)
+    .bind(section_id)
+    .bind(&title)
+    .bind(payload.priority.unwrap_or(parent_priority).clamp(1, 4))
+    .bind(parse_date(payload.due_date.as_deref()))
+    .fetch_one(pool)
+    .await?;
+    log_activity(
+        pool,
+        user.id,
+        "task",
+        "Added a subtask",
+        &format!("{title} · {parent_title}"),
+        Some("task"),
+        Some(subtask_id),
+    )
+    .await;
+    Ok((
+        StatusCode::CREATED,
+        Json(json!({ "ok": true, "id": subtask_id })),
     ))
 }
 

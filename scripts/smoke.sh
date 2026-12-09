@@ -71,7 +71,13 @@ req POST /tasks "title=Smoke+task&priority=1&is_focus=true" 303
 req POST /tasks "title=Second+task&priority=2" 303
 req GET /tasks "" 200 "Smoke task"
 TASK=$(curl -sS -b "$JAR" "$BASE/tasks" | grep -o '/tasks/[0-9a-f-]*/toggle' | head -1 | cut -d/ -f3)
-[ -n "$TASK" ] && req POST "/tasks/$TASK/toggle" "" 303 || fail "toggle task target"
+if [ -n "$TASK" ]; then
+  json POST "/api/tasks/$TASK/subtasks" '{"title":"Smoke subtask"}' 201 '"ok":true'
+  req GET "/api/tasks/$TASK" "" 200 '"subtasks"'
+  req POST "/tasks/$TASK/toggle" "" 303
+else
+  fail "toggle task target"
+fi
 
 PID=$(idof "$(loc POST /projects "name=Smoke+project&description=End+to+end&color=blue&default_view=list")")
 [ -n "$PID" ] && req GET "/projects/$PID" "" 200 "Smoke project" || fail "create project redirect"

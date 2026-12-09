@@ -125,8 +125,10 @@ pub struct ProjectCard {
 const PROJECT_CARD_SELECT: &str = "SELECT p.id, p.name, p.description, p.status,
         COALESCE(p.last_view, 'board') AS default_view, p.color,
         p.area_id, a.name AS area_name,
-        (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id AND NOT t.completed) AS open_tasks,
-        (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id AND t.completed) AS done_tasks
+        (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id
+            AND NOT t.completed) AS open_tasks,
+        (SELECT count(*) FROM tasks t WHERE t.project_id = p.id AND t.user_id = p.user_id
+            AND t.completed) AS done_tasks
      FROM projects p LEFT JOIN areas a ON a.id = p.area_id";
 
 fn parse_uuid(value: Option<&str>) -> Option<Uuid> {
@@ -942,6 +944,7 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                                 data-task-completed=(if task.completed { "true" } else { "false" })
                                                 data-task-focus=(if task.is_focus { "true" } else { "false" })
                                                 data-task-project=(record.id.to_string())
+                                                data-task-parent=(task.parent_task_id.map(|id| id.to_string()).unwrap_or_default())
                                                 data-task-redirect=(task_redirect.clone())
                                             >
                                                 <div class="pf-board-card-head">
@@ -963,6 +966,12 @@ pub async fn project(cx: &Cx) -> Result<impl View> {
                                                     }
                                                     if task.is_focus && !task.completed {
                                                         <span class="pf-badge accent">"focus"</span>
+                                                    }
+                                                    if task.subtask_count > 0 {
+                                                        <span class="pf-badge" title="Subtasks completed">(format!("{}/{}", task.subtask_done, task.subtask_count))</span>
+                                                    }
+                                                    if task.parent_task_id.is_some() {
+                                                        <span class="pf-badge" title=(task.parent_title.clone().unwrap_or_else(|| "Parent task".to_owned()))>"subtask"</span>
                                                     }
                                                     if task.completed {
                                                         <span class="pf-badge success">"completed"</span>

@@ -164,6 +164,9 @@ pub async fn export_all(
                 task.project_id
                     .and_then(|id| project_names.get(&id).cloned())
                     .unwrap_or_default(),
+                task.parent_task_id
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
                 task.labels.join(", "),
                 task.board_status.clone(),
                 task.created_at.to_rfc3339(),
@@ -179,6 +182,7 @@ pub async fn export_all(
             "due",
             "priority",
             "project",
+            "parent_task_id",
             "labels",
             "board",
             "created",
