@@ -2,7 +2,15 @@
 
 Production runs at <https://track.prefill.here> on the Racknerd VPS that already
 serves `code.prefill.here`. The track stack is separate from the code stack; the
-only shared pieces are the Caddy container and its Docker network.
+shared pieces are the Caddy container, its Docker network and the Postgres
+container.
+
+Every prefill product uses the code stack's Postgres (`postgres` on
+`prefill-code-prod_default`, database `prefill`) and keeps its tables in its own
+schema behind its own login. Track uses schema `prefill_track` and login
+`prefill_track`, whose `search_path` is set to that schema, so the app and its
+sqlx migrations need no schema-specific code. The login owns only its schema and
+cannot read other products' tables.
 
 > **Keep the app service named `track-app`.** This stack joins
 > `prefill-code-prod_default`, where the code stack already has a service named
@@ -11,8 +19,8 @@ only shared pieces are the Caddy container and its Docker network.
 > round-robins between the code and track apps, so `code.prefill.here`
 > intermittently serves the track app. Caddy must reach this stack through the
 > `track` alias (`reverse_proxy track:3000`); never add an `app` alias. Any new
-> service joining this network also needs a unique name (e.g.
-> `track-postgres`, not `postgres`).
+> service joining this network also needs a unique name. The name `postgres`
+> belongs to the code stack's database.
 
 ## Layout on the server
 
@@ -22,8 +30,8 @@ only shared pieces are the Caddy container and its Docker network.
 | `/opt/prefill-track/.env` | Production secrets, mode `600`, never committed |
 | `/opt/prefill-code/Caddyfile` | Caddy config shared with the code app |
 
-The compose stack creates `prefill-track-prod_postgres-data` and
-`prefill-track-prod_uploads` volumes. Production uses the same Cloudflare R2
+The compose stack creates the `prefill-track-prod_uploads` volume; the
+database lives in the code stack's Postgres volume. Production uses the same Cloudflare R2
 account as `prefill-code` but a separate bucket, `prefill-track`; set the
 `R2_*` variables in `.env` to configure it.
 
@@ -37,11 +45,21 @@ cp .env.example .env
 chmod 600 .env
 ```
 
+Create the login and schema once in the shared Postgres:
+
+```bash
+docker exec -i prefill-code-prod-postgres-1 psql -U prefill -d prefill -v pw="$(openssl rand -hex 24)" <<'SQL'
+CREATE ROLE prefill_track LOGIN PASSWORD :'pw';
+ALTER ROLE prefill_track SET search_path = prefill_track;
+CREATE SCHEMA prefill_track AUTHORIZATION prefill_track;
+\echo use this password in DATABASE_URL: :pw
+SQL
+```
+
 Set at least:
 
 ```dotenv
-POSTGRES_PASSWORD=<random hex>
-DATABASE_URL=postgres://prefill:<same password>@track-postgres:5432/prefill
+DATABASE_URL=postgres://prefill_track:<that password>@postgres:5432/prefill
 JOURNAL_ENCRYPTION_KEY=<openssl rand -hex 32>
 APP_BASE_URL=https://track.prefill.here
 SESSION_COOKIE_SECURE=true
@@ -114,7 +132,11 @@ Install it as a daily cron job:
 40 3 * * * root /opt/prefill-track/scripts/backup.sh >> /var/log/prefill-track-backup.log 2>&1
 ```
 
-It keeps 14 days of compressed dumps in `/root/backups`.
+It dumps only the `prefill_track` schema and keeps 14 days of compressed dumps
+in `/root/backups`. Restore one into the shared database with
+`gunzip -c <file> | docker exec -i prefill-code-prod-postgres-1 psql -U prefill -d prefill`
+after dropping the schema. The code stack's nightly backup also covers it,
+because it dumps the whole `prefill` database.
 
 ## Verify
 

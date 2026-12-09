@@ -4,7 +4,11 @@ name: prefill-track-prod
 #
 # The app joins the existing Caddy network (prefill-code-prod_default) under the
 # alias "track", so the Caddy site block can use `reverse_proxy track:3000`.
-# Postgres and uploaded files stay on this stack's own volumes.
+# The database lives in the shared Postgres of the code stack (service `postgres`
+# on prefill-code-prod_default), in its own schema `prefill_track`, reached through
+# the `prefill_track` login (its search_path is set to that schema). Set
+# DATABASE_URL in .env to postgres://prefill_track:<password>@postgres:5432/prefill.
+# Uploaded files stay on this stack's own volume.
 #
 # Usage:
 #   cp .env.example .env    # fill in the required values
@@ -32,9 +36,6 @@ services:
     restart: unless-stopped
     logging: *logging
     env_file: .env
-    depends_on:
-      track-postgres:
-        condition: service_healthy
     expose:
       - "3000"
     volumes:
@@ -49,30 +50,8 @@ services:
     cap_drop:
       - ALL
 
-  # The official image starts as root and drops to `postgres` with setuid, so
-  # it keeps the default capability set. It publishes no ports. The name must
-  # not be `postgres`: the app also joins the shared Caddy network, where the
-  # code stack already has a `postgres` service.
-  track-postgres:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    logging: *logging
-    environment:
-      POSTGRES_USER: prefill
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: prefill
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U prefill -d prefill"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    security_opt:
-      - no-new-privileges:true
 
 volumes:
-  postgres-data:
   uploads:
 
 networks:

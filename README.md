@@ -72,7 +72,7 @@ The app listens on `localhost:3000`. PostgreSQL and the object store are not pub
 
 To use Cloudflare R2 instead of the local object store, set `R2_ENDPOINT`, `R2_REGION=auto`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in `.env`. The bundled `object-storage` container still starts as a dependency but is not used. The app creates the bucket if it is missing.
 
-For the production VPS stack (`track.prefill.here`), use `docker-compose.prod.yml`; it runs only the app and PostgreSQL, joins the existing Caddy network and keeps uploads on a named volume. See [docs/deploy-vps.md](docs/deploy-vps.md).
+For the production VPS stack (`track.prefill.here`), use `docker-compose.prod.yml`; it runs only the app, uses the code stack's shared PostgreSQL (schema `prefill_track`), joins the existing Caddy network and keeps uploads on a named volume. See [docs/deploy-vps.md](docs/deploy-vps.md).
 
 ## Configuration
 
@@ -81,7 +81,7 @@ Every variable is listed with a harmless placeholder in `.env.example`.
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string (required) |
-| `POSTGRES_PASSWORD` | Password for the bundled PostgreSQL container (Docker only) |
+| `POSTGRES_PASSWORD` | Password for the bundled PostgreSQL container (dev `docker-compose.yml` only) |
 | `JOURNAL_ENCRYPTION_KEY` | 64 hex chars, AES-256-GCM journal key (required) |
 | `APP_BASE_URL` | Public origin for email links |
 | `SESSION_COOKIE_SECURE` | `true` behind HTTPS |
