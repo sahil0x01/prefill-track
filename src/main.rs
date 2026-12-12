@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use tracing_subscriber::{Layer, layer::SubscriberExt, util::SubscriberInitExt};
+
 use topcoat::{
     cookie::CookieLayer,
     router::{Router, RouterBuilderDirectoryExt, RouterBuilderDiscoverExt, TrustedProxies},
@@ -11,28 +13,43 @@ mod crypto;
 mod db;
 mod email;
 mod models;
+mod observe;
 mod services;
 mod state;
 mod storage;
 mod views;
 mod web;
 
-#[tokio::main]
-async fn main() {
+fn main() {
     let _ = dotenvy::dotenv();
-    tracing_subscriber::fmt()
-        .with_env_filter(
+    // The reporter starts before the runtime so it also sees panics in worker threads.
+    let reporter = observe::init();
+    tracing_subscriber::registry()
+        .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| "prefill=info,topcoat=warn".into()),
         )
-        .compact()
+        .with(tracing_subscriber::fmt::layer().compact())
+        .with(reporter.is_some().then(|| {
+            sentry::integrations::tracing::ErrorLayer::new()
+                .with_filter(tracing_subscriber::filter::LevelFilter::ERROR)
+        }))
         .init();
 
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .expect("the async runtime starts")
+        .block_on(run(reporter));
+}
+
+async fn run(reporter: Option<sentry::ClientInitGuard>) {
     let config = match config::Config::from_env() {
         Ok(config) => config,
         Err(error) => {
             tracing::error!("configuration error: {error}");
             eprintln!("configuration error: {error}");
+            flush(reporter);
             std::process::exit(1);
         }
     };
@@ -41,6 +58,7 @@ async fn main() {
         Err(error) => {
             tracing::error!("database connection failed: {error}");
             eprintln!("database connection failed: {error}");
+            flush(reporter);
             std::process::exit(1);
         }
     };
@@ -68,4 +86,9 @@ async fn main() {
         tracing::error!("server error: {error}");
         eprintln!("server error: {error}");
     }
+}
+
+/// `exit` skips destructors, so a report about why the app is stopping is sent first.
+fn flush(reporter: Option<sentry::ClientInitGuard>) {
+    drop(reporter);
 }

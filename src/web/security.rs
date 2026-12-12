@@ -11,10 +11,12 @@ pub async fn security_headers(cx: &Cx, body: Body, next: Next<'_>) -> Result<Res
     let mut response = match next.run(cx, body).await {
         Ok(response) => response,
         Err(error) => {
-            tracing::error!(
-                "request failed on {}: {error:?}",
-                topcoat::router::request::uri(cx).path()
-            );
+            let path = topcoat::router::request::uri(cx).path();
+            if crate::observe::is_fault(&error) {
+                tracing::error!("request failed on {path}: {error:?}");
+            } else {
+                tracing::debug!("request ended early on {path}: {error:?}");
+            }
             return Err(error);
         }
     };

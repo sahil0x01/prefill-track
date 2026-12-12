@@ -90,6 +90,11 @@ Every variable is listed with a harmless placeholder in `.env.example`.
 | `EMAIL_TRANSPORT`, `RESEND_API_KEY`, `EMAIL_FROM` | `log` or `resend` |
 | `TRUSTED_PROXY` | IP address of a trusted reverse proxy, for forwarded client IPs |
 
+## Error reports
+
+Set `SENTRY_DSN` and panics, failed requests and anything logged at `error` go to Bugsink (or
+Sentry). Reports hold no request bodies, headers, cookies, IP addresses or emails.
+
 ## Data and privacy
 
 - Every query is scoped by the authenticated `user_id`.
